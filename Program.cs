@@ -59,6 +59,7 @@ internal sealed class HubForm : Form
     };
 
     private readonly Button _configAction = CreateConfigButton("Launch USB Cache Cleaner");
+    private readonly Button _seidrAction = CreateConfigButton("Launch seiðr (browser)");
     private string? _configActionId;
     private bool _embedReady;
 
@@ -429,6 +430,24 @@ internal sealed class HubForm : Form
         Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 
+    // Linked by the existing official Marius updater, verified 2026-12-04.
+    internal const string SeidrUrl = "https://devsetup.mariusboard.com/";
+
+    private void LaunchSeidr()
+    {
+        try
+        {
+            // A full browser provides the controller permission/device chooser.
+            OpenExternal(SeidrUrl);
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this,
+                $"Could not open your browser. Open this address in Chrome or Edge:\n\n{SeidrUrl}\n\n{ex.Message}",
+                "Launch seiðr", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
+
     private void ConfigureConfigBar()
     {
         var close = CreateConfigButton("Close config");
@@ -446,6 +465,9 @@ internal sealed class HubForm : Form
                 await OpenConfigAsync("https://setup.mariusheier.com/", "Marius");
         };
 
+        _seidrAction.Visible = false;
+        _seidrAction.Click += (_, _) => LaunchSeidr();
+        _configBar.Controls.Add(_seidrAction);
         _configBar.Controls.Add(_configTitle);
         _configBar.Controls.Add(_configAction);
         _configBar.Controls.Add(reload);
@@ -455,6 +477,7 @@ internal sealed class HubForm : Form
             close.Location = new Point(_configBar.ClientSize.Width - close.Width - 12, 7);
             reload.Location = new Point(close.Left - reload.Width - 8, 7);
             _configAction.Location = new Point(reload.Left - _configAction.Width - 8, 7);
+            _seidrAction.Location = new Point(_configAction.Left - _seidrAction.Width - 8, 7);
         };
     }
 
@@ -515,6 +538,7 @@ internal sealed class HubForm : Form
             _ => ""
         };
         _configAction.Visible = _configActionId is not null;
+        _seidrAction.Visible = _configActionId is "marius-update" or "marius-setup";
         _configBar.Visible = true;
         _embedView.Visible = true;
         LayoutConfigView();
