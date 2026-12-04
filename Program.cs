@@ -408,6 +408,12 @@ internal sealed class HubForm : Form
 
     private void LaunchBundledTool(string? id)
     {
+        if (string.Equals(id, "marius-seidr", StringComparison.Ordinal))
+        {
+            LaunchSeidr();
+            return;
+        }
+
         if (!string.Equals(id, "usb-cache-cleaner", StringComparison.Ordinal))
         {
             return;
