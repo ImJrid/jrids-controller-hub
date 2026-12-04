@@ -10,7 +10,7 @@
     <RootNamespace>JridsControllerHub</RootNamespace>
     <Product>Jrids Controller Hub</Product>
     <AssemblyTitle>Jrids Controller Hub</AssemblyTitle>
-    <Version>1.0.11</Version>
+    <Version>1.0.12</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -81,6 +81,10 @@
     <Content Include="assets\sellers\zerocontrollers.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\sellers\zerocontrollers.jpg</TargetPath>
+    </Content>
+    <Content Include="assets\sellers\scrimmscontrollers.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\assets\sellers\scrimmscontrollers.png</TargetPath>
     </Content>
     <Content Include="assets\sellers\demonworkshop.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
