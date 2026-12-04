@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.10";
+const APP_VERSION = "1.0.11";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -45,7 +45,7 @@ const TOOLS = {
   marius: {
     title: "Marius",
     kicker: "Setup",
-    blurb: "Open Marius configuration directly inside Jrids Controller Hub.",
+    blurb: "Choose what you want to launch. Setup opens here. seiðr opens in your browser; use Chrome or Edge to connect your controller.",
     url: "https://setup.mariusheier.com/",
     updateUrl: "https://update.mariusheier.com/",
     logo: "",
@@ -229,8 +229,9 @@ function renderLaunchView(id) {
       <div class="launch-copy">
         <p>${tool.blurb}</p>
         <div class="launch-actions">
-          <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}">Open config</button>
-          ${tool.updateUrl ? `<button class="launch-btn alt" type="button" data-config-url="${tool.updateUrl}" data-config-title="${tool.title} Update">Open update</button>` : ""}
+          <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}">${id === "marius" ? "Launch Setup" : "Open config"}</button>
+          ${tool.updateUrl && id !== "marius" ? `<button class="launch-btn alt" type="button" data-config-url="${tool.updateUrl}" data-config-title="${tool.title} Update">Open update</button>` : ""}
+          ${id === "marius" ? '<button class="launch-btn alt" type="button" data-tool="marius-seidr">Launch seiðr (browser)</button>' : ""}
         </div>
         ${tool.helper ? `
         <div class="launch-helper">
@@ -273,7 +274,9 @@ let returnViewAfterConfig = "home";
 
 function markConfigNav(url) {
   const matchingNav = [...document.querySelectorAll(".nav-btn[data-config-url]")]
-    .find((btn) => btn.dataset.configUrl === url);
+    .find((btn) => btn.dataset.configUrl === url)
+    || ([TOOLS.marius.url, TOOLS.marius.updateUrl].includes(url)
+      ? document.querySelector('.nav-btn[data-view="marius"]') : null);
   if (!matchingNav) {
     configNavActive = false;
     return;
