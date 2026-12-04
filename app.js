@@ -231,7 +231,7 @@ function renderLaunchView(id) {
         <div class="launch-actions">
           <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}">${id === "marius" ? "Launch Setup" : "Open config"}</button>
           ${tool.updateUrl && id !== "marius" ? `<button class="launch-btn alt" type="button" data-config-url="${tool.updateUrl}" data-config-title="${tool.title} Update">Open update</button>` : ""}
-          ${id === "marius" ? '<button class="launch-btn alt" type="button" data-tool="marius-seidr">Launch seiðr (browser)</button>' : ""}
+          ${id === "marius" ? '<button class="launch-btn" type="button" data-tool="marius-seidr">Launch seiðr (browser)</button>' : ""}
         </div>
         ${tool.helper ? `
         <div class="launch-helper">
