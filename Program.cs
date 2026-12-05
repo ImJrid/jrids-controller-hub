@@ -59,7 +59,7 @@ internal sealed class HubForm : Form
     };
 
     private readonly Button _configAction = CreateConfigButton("Launch USB Cache Cleaner");
-    private readonly Button _seidrAction = CreateConfigButton("Launch seiðr (browser)");
+    private readonly Button _seidrAction = CreateConfigButton("Launch seiðr");
     private string? _configActionId;
     private bool _embedReady;
 
@@ -408,12 +408,6 @@ internal sealed class HubForm : Form
 
     private void LaunchBundledTool(string? id)
     {
-        if (string.Equals(id, "marius-seidr", StringComparison.Ordinal))
-        {
-            LaunchSeidr();
-            return;
-        }
-
         if (!string.Equals(id, "usb-cache-cleaner", StringComparison.Ordinal))
         {
             return;
@@ -439,21 +433,6 @@ internal sealed class HubForm : Form
     // Linked by the existing official Marius updater, verified 2026-12-04.
     internal const string SeidrUrl = "https://devsetup.mariusboard.com/";
 
-    private void LaunchSeidr()
-    {
-        try
-        {
-            // A full browser provides the controller permission/device chooser.
-            OpenExternal(SeidrUrl);
-        }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-        {
-            MessageBox.Show(this,
-                $"Could not open your browser. Open this address in Chrome or Edge:\n\n{SeidrUrl}\n\n{ex.Message}",
-                "Launch seiðr", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-    }
-
     private void ConfigureConfigBar()
     {
         var close = CreateConfigButton("Close config");
@@ -472,7 +451,7 @@ internal sealed class HubForm : Form
         };
 
         _seidrAction.Visible = false;
-        _seidrAction.Click += (_, _) => LaunchSeidr();
+        _seidrAction.Click += async (_, _) => await OpenConfigAsync(SeidrUrl, "seiðr");
         _configBar.Controls.Add(_seidrAction);
         _configBar.Controls.Add(_configTitle);
         _configBar.Controls.Add(_configAction);
@@ -534,6 +513,7 @@ internal sealed class HubForm : Form
             "sy2.suiovoi.cc" => "usb-cache-cleaner",
             "setup.mariusheier.com" => "marius-update",
             "update.mariusheier.com" => "marius-setup",
+            "devsetup.mariusboard.com" => "marius-setup",
             _ => null
         };
         _configAction.Text = _configActionId switch
@@ -544,7 +524,7 @@ internal sealed class HubForm : Form
             _ => ""
         };
         _configAction.Visible = _configActionId is not null;
-        _seidrAction.Visible = _configActionId is "marius-update" or "marius-setup";
+        _seidrAction.Visible = uri.Host is "setup.mariusheier.com" or "update.mariusheier.com";
         _configBar.Visible = true;
         _embedView.Visible = true;
         LayoutConfigView();
