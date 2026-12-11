@@ -1,0 +1,38 @@
+name: Build LivePoll preview
+on:
+  push:
+    branches: [livepoll-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          dotnet publish JridsControllerHub.csproj -c Release -o release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build test installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $iscc installer\JridsControllerHub.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path release\* -DestinationPath JridsControllerHub-1.0.13-preview-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JridsControllerHub-1.0.13-preview
+          path: |
+            installer-output/JridsControllerHubSetup.exe
+            JridsControllerHub-1.0.13-preview-portable.zip
+          if-no-files-found: error
