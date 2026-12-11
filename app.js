@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.12";
+const APP_VERSION = "1.0.13";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -263,11 +263,153 @@ if (settingsBg) {
 }
 
 function showView(id) {
+  if (id !== "livepoll") stopLivePoll();
   views.forEach((view) => view.classList.toggle("active", view.id === `view-${id}`));
+  const navId = id === "livepoll" || id === "deeppoll" ? "usbpoll" : id;
   document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === id);
+    btn.classList.toggle("active", btn.dataset.view === navId);
   });
+  if (id === "livepoll" && !livePollRun) startLivePoll();
 }
+
+
+let livePollRun = null;
+let livePollChoice = "";
+let livePollHistory = [];
+let livePollCount = 0, livePollSum = 0, livePollMin = Infinity, livePollMax = 0;
+let livePollStartTime = 0;
+let livePollOptionsSignature = "";
+let livePollLastTimestamp = null;
+const livePollEl = (id) => document.getElementById("live-poll-" + id);
+const livePollText = (id, text) => { livePollEl(id).textContent = text; };
+const formatLiveHz = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " Hz";
+
+function resetLivePollStats() {
+  livePollHistory = [];
+  livePollCount = 0; livePollSum = 0; livePollMin = Infinity; livePollMax = 0;
+  livePollStartTime = performance.now();
+  livePollLastTimestamp = null;
+  for (const id of ["hz", "avg", "range", "interval", "jitter", "samples"]) livePollText(id, "—");
+  livePollEl("line").setAttribute("d", "");
+  drawLivePollGraph();
+}
+
+function startLivePoll() {
+  stopLivePoll();
+  livePollChoice = "";
+  livePollOptionsSignature = "";
+  resetLivePollStats();
+  const select = livePollEl("device");
+  select.replaceChildren(new Option("Waiting for USB reports", ""));
+  livePollText("status", "Starting USB kernel capture…");
+  if (!window.chrome?.webview) {
+    livePollText("status", "LivePoll is available in the Windows desktop app.");
+    return;
+  }
+  livePollRun = crypto.randomUUID();
+  window.chrome.webview.postMessage({ type: "live-poll-start", id: livePollRun });
+}
+
+function stopLivePoll() {
+  if (!livePollRun) return;
+  livePollRun = null;
+  window.chrome?.webview?.postMessage({ type: "live-poll-stop" });
+}
+
+function drawLivePollGraph() {
+  const now = performance.now();
+  livePollHistory = livePollHistory.filter(p => p.t >= now - 30000);
+  const highest = Math.max(1000, ...livePollHistory.map(p => p.hz ?? 0));
+  const ceiling = Math.ceil(highest / (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250)) *
+    (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250);
+  const axis = livePollEl("axis");
+  axis.replaceChildren();
+  for (let i = 0; i <= 4; i++) {
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", "54");
+    label.setAttribute("y", String(14 + 40 * i));
+    label.setAttribute("text-anchor", "end");
+    label.textContent = Math.round(ceiling * (1 - i / 4));
+    axis.append(label);
+  }
+  let path = "", pen = false;
+  for (const p of livePollHistory) {
+    if (p.hz == null) { pen = false; continue; }
+    const x = 750 - (now - p.t) / 30000 * 690;
+    const y = 170 - Math.min(1, p.hz / ceiling) * 160;
+    path += (pen ? " L" : " M") + x.toFixed(1) + " " + y.toFixed(1);
+    pen = true;
+  }
+  livePollEl("line").setAttribute("d", path);
+}
+
+function applyLivePoll(data) {
+  if (!livePollRun || data.id !== livePollRun) return;
+  if (data.type === "live-poll-error" || data.type === "live-poll-status") {
+    livePollText("status", data.message || "Capture stopped.");
+    if (data.type === "live-poll-error") {
+      livePollRun = null;
+      resetLivePollStats();
+    }
+    return;
+  }
+  if (data.type !== "live-poll-data") return;
+  const streams = (Array.isArray(data.streams) ? data.streams : [])
+    .filter(s => Number.isFinite(s.hz) && s.hz > 0 && s.key)
+    .sort((a, b) => Number(b.controller) - Number(a.controller) || a.key.localeCompare(b.key));
+  const verified = streams.filter(s => s.controller);
+  const select = livePollEl("device");
+  if (livePollChoice && !streams.some(s => s.key === livePollChoice)) {
+    livePollChoice = "";
+    resetLivePollStats();
+  }
+  if (!livePollChoice && verified.length === 1) {
+    livePollChoice = verified[0].key;
+    resetLivePollStats();
+  }
+  const signature = JSON.stringify(streams.map(s => [s.key, s.label, s.controller]));
+  if (signature !== livePollOptionsSignature) {
+    livePollOptionsSignature = signature;
+    select.replaceChildren(new Option(streams.length ? "Choose a USB endpoint" : "Waiting for USB reports", ""));
+    for (const s of streams) {
+      select.append(new Option(s.label + (s.controller ? " (gamepad match)" : " (unverified)"), s.key));
+    }
+  }
+  select.value = livePollChoice;
+  const stream = streams.find(s => s.key === livePollChoice);
+  if (!stream) {
+    livePollText("status", streams.length
+      ? "Choose your controller endpoint. Unverified endpoints can belong to other USB devices."
+      : "Waiting for USB reports. Connect a wired controller; move a stick if needed.");
+    return;
+  }
+  livePollText("status", (stream.controller ? "Gamepad VID:PID matched" : "Unverified USB endpoint selected") +
+    " • rolling one-second transfer timing");
+  livePollText("hz", formatLiveHz(stream.hz));
+  livePollText("interval", Number(stream.interval).toFixed(4) + " ms");
+  livePollText("jitter", Number(stream.jitter).toFixed(4) + " ms");
+  livePollText("samples", Number(stream.samples).toLocaleString());
+  const now = performance.now();
+  if (livePollLastTimestamp !== null && now - livePollLastTimestamp > 700) {
+    livePollHistory.push({ t: now - 1, hz: null });
+  }
+  livePollLastTimestamp = now;
+  livePollHistory.push({ t: now, hz: stream.hz });
+  livePollCount++;
+  livePollSum += stream.hz;
+  livePollMin = Math.min(livePollMin, stream.hz);
+  livePollMax = Math.max(livePollMax, stream.hz);
+  livePollText("avg", formatLiveHz(livePollSum / livePollCount));
+  livePollText("range", Math.round(livePollMin).toLocaleString() + " / " +
+    Math.round(livePollMax).toLocaleString() + " Hz");
+  drawLivePollGraph();
+}
+
+livePollEl("device").addEventListener("change", event => {
+  livePollChoice = event.target.value;
+  resetLivePollStats();
+});
+livePollEl("reconnect").addEventListener("click", startLivePoll);
 
 let configNavActive = false;
 let returnViewAfterConfig = "home";
@@ -485,6 +627,7 @@ window.chrome?.webview?.addEventListener("message", (event) => {
   if (data?.type === "usb-poll-progress" || data?.type === "usb-poll-result") {
     applyUsbPoll(data);
   }
+  if (data?.type?.startsWith("live-poll-")) applyLivePoll(data);
 });
 
 document.getElementById("update-check")?.addEventListener("click", () => {

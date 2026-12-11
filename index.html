@@ -84,11 +84,11 @@
             <img src="assets/jrids-logo.png" alt="" />
             <span>Tester</span>
           </button>
-          <button class="nav-btn" data-view="usbpoll" title="8K Poll">
+          <button class="nav-btn" data-view="usbpoll" title="Polling Rate Checker">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
               <path d="M4 14h3l2-8 3 12 2-8h6" />
             </svg>
-            <span>8K Poll</span>
+            <span class="poll-nav-label">Polling Rate Checker</span>
           </button>
           <button class="nav-btn" data-view="sellers" title="Controller Sellers">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -195,12 +195,12 @@
                 <div class="tile-glow poll"></div>
                 <div class="tile-icon poll">
                   <svg viewBox="0 0 48 48" fill="none">
-                    <path d="M8 28h6l4-16 6 24 4-16h12" stroke="#2ecc71" stroke-width="4" stroke-linejoin="round" />
+                    <path d="M8 28h6l4-16 6 24 4-16h12" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round" />
                   </svg>
                 </div>
                 <div class="tile-copy">
-                  <h2>8K Poll</h2>
-                  <p>Kernel USB poll rate tester</p>
+                  <h2>Polling Rate Checker</h2>
+                  <p>DeepPoll and LivePoll</p>
                 </div>
                 <span class="tile-arrow">Open</span>
               </button>
@@ -242,7 +242,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.12</p>
+                  <p class="about-version" id="app-version">Version 1.0.13</p>
                 </div>
               </div>
               <div class="update-row">
@@ -324,10 +324,28 @@
 
           <section id="view-usbpoll" class="view">
             <div class="page-head">
-              <div>
-                <p class="kicker">Kernel USB</p>
-                <h1>8K Poll</h1>
+              <div><p class="kicker">Controller diagnostics</p><h1>Polling Rate Checker</h1></div>
+            </div>
+            <div class="launch-card poll-chooser">
+              <div class="launch-copy">
+                <p>Choose your polling rate checker.</p>
+                <div class="launch-actions poll-choice-actions">
+                  <button class="launch-btn" type="button" data-view="deeppoll">DeepPoll</button>
+                  <button class="launch-btn" type="button" data-view="livepoll">LivePoll</button>
+                </div>
+                <p class="poll-hint">DeepPoll: original eight-second kernel USB benchmark.<br>LivePoll: continuously rolling USB transfer timing and statistics.</p>
               </div>
+              <div class="launch-art"><span>Hz</span></div>
+            </div>
+          </section>
+
+          <section id="view-deeppoll" class="view">
+            <div class="page-head">
+              <div>
+                <p class="kicker">Polling Rate Checker / Kernel USB</p>
+                <h1>DeepPoll</h1>
+              </div>
+              <button class="launch-btn alt" type="button" data-view="usbpoll">Back</button>
               <div class="head-meta">
                 <span class="pill">ETW</span>
               </div>
@@ -340,6 +358,42 @@
               <div class="launch-actions">
                 <button class="launch-btn" id="usb-poll-measure" type="button">Measure USB 8K</button>
               </div>
+            </div>
+          </section>
+
+          <section id="view-livepoll" class="view">
+            <div class="page-head">
+              <div><p class="kicker">Polling Rate Checker / Continuous ETW</p><h1>LivePoll</h1></div>
+              <button class="launch-btn alt" type="button" data-view="usbpoll">Back</button>
+            </div>
+            <div class="usb-poll-card live-poll-card">
+              <div class="live-poll-toolbar">
+                <label>USB endpoint
+                  <select id="live-poll-device" aria-label="USB endpoint"><option value="">Waiting for USB reports</option></select>
+                </label>
+                <button class="launch-btn alt" id="live-poll-reconnect" type="button">Reconnect</button>
+              </div>
+              <p class="poll-status" id="live-poll-status" role="status">Waiting for live USB capture.</p>
+              <div class="live-poll-headline">
+                <span>Rolling polling rate</span>
+                <strong id="live-poll-hz">—</strong>
+              </div>
+              <div class="live-poll-chart">
+                <svg viewBox="0 0 760 180" preserveAspectRatio="none" aria-label="Rolling USB transfer completion rate" role="img">
+                  <g class="live-poll-grid"><path d="M60 10H750 M60 50H750 M60 90H750 M60 130H750 M60 170H750"/></g>
+                  <g class="live-poll-labels" id="live-poll-axis"></g>
+                  <path id="live-poll-line" d="" fill="none" vector-effect="non-scaling-stroke"/>
+                </svg>
+                <div class="live-poll-chart-caption"><span>30 seconds ago</span><span>Now</span></div>
+              </div>
+              <div class="poll-stats live-poll-stats">
+                <div class="poll-stat"><span>Average (rolling windows)</span><strong id="live-poll-avg">—</strong></div>
+                <div class="poll-stat"><span>Min / max (rolling windows)</span><strong id="live-poll-range">—</strong></div>
+                <div class="poll-stat"><span>Mean interval</span><strong id="live-poll-interval">—</strong></div>
+                <div class="poll-stat"><span>Interval jitter (SD)</span><strong id="live-poll-jitter">—</strong></div>
+                <div class="poll-stat"><span>Intervals in window</span><strong id="live-poll-samples">—</strong></div>
+              </div>
+              <p class="poll-hint">Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows may deliver ETW events in batches. Select the controller endpoint if it cannot be identified automatically.</p>
             </div>
           </section>
 
@@ -450,7 +504,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.12 <span>Latest</span></div>
+                <div class="changelog-version">1.0.13 <span>Preview</span></div>
+                <h2>Polling Rate Checker</h2>
+                <p>Choose DeepPoll or LivePoll. LivePoll adds continuous USB transfer timing, endpoint selection, a rolling graph, and theme-matched controls.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.12</div>
                 <h2>Scrimms Controllers</h2>
                 <p>Added Scrimms Controllers with their official logo, X, website, and Discord links. seiðr now opens inside the app and its button matches the Setup button color.</p>
               </article>
