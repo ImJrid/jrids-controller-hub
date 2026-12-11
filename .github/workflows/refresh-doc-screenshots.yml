@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   screenshot:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       EXPECTED_SOURCE_SHA: 4799e67456b01e2bdc10eeacba4e8d5ec5101bf5
     steps:
@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+          package-manager-cache: false
       - name: Install browser capture tooling
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
