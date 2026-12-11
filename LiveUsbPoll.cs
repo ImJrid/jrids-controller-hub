@@ -49,12 +49,17 @@ internal static class LiveUsbPoll
         public long LastSeen { get; set; }
     }
 
+    private sealed record ControllerReading(ulong Device, ulong Pipe, string Label,
+        double Hz, double Interval, double Jitter, int Samples);
+
     private static void Capture(Action<object> send)
     {
         var gate = new object();
         var pending = new Dictionary<ulong, (ulong Device, ulong Pipe)>();
         var names = new Dictionary<ulong, (ushort Vid, ushort Pid)>();
         var endpoints = new Dictionary<(ulong Device, ulong Pipe), Endpoint>();
+        // Keep the best active report pipe per controller, not a list of raw USB endpoints.
+        var preferredPipes = new Dictionary<ulong, ulong>();
 
         using var session = new TraceEventSession("JridsLivePoll-" + Guid.NewGuid().ToString("N"));
         session.StopOnDispose = true;
@@ -127,7 +132,7 @@ internal static class LiveUsbPoll
         {
             session.EnableProvider("Microsoft-Windows-USB-USBHUB3", TraceEventLevel.Verbose, ulong.MaxValue);
         }
-        catch { /* Without hub rundown the endpoint may need manual identification. */ }
+        catch { /* Without identification, no unverified USB devices are displayed. */ }
         var processing = Task.Run(() => source.Process());
         var hid = new HashSet<(ushort, ushort)>();
         var refreshHid = Stopwatch.StartNew();
@@ -142,6 +147,7 @@ internal static class LiveUsbPoll
                     refreshHid.Restart();
                     first = false;
                 }
+                List<ControllerReading> candidates = new();
                 List<object> streams = new();
                 lock (gate)
                 {
@@ -153,6 +159,10 @@ internal static class LiveUsbPoll
                             endpoints.Remove(key);
                             continue;
                         }
+                        // Only include USB devices whose VID:PID matches a gamepad/joystick
+                        // HID collection currently enumerated by Windows. Never guess from Hz.
+                        if (!names.TryGetValue(key.Device, out var vp) || !hid.Contains(vp))
+                            continue;
                         if (e.Times.Count < 4) continue;
                         var sorted = e.Times.Order().ToArray();
                         var cutoff = sorted[^1] - 1000;
@@ -166,22 +176,43 @@ internal static class LiveUsbPoll
                         if (intervals.Count < 3) continue;
                         var mean = intervals.Average();
                         var jitter = Math.Sqrt(intervals.Average(v => (v - mean) * (v - mean)));
-                        var known = names.TryGetValue(key.Device, out var vp);
-                        var controller = known && hid.Contains(vp);
-                        var label = known ? $"{vp.Vid:X4}:{vp.Pid:X4}" : "Unidentified USB device";
+                        candidates.Add(new ControllerReading(key.Device, key.Pipe,
+                            $"Gamepad {vp.Vid:X4}:{vp.Pid:X4}",
+                            Math.Round(1000.0 / mean, 1),
+                            Math.Round(mean, 6), Math.Round(jitter, 6), intervals.Count));
+                    }
+
+                    // A composite controller can expose multiple USB pipes. Like the original
+                    // benchmark, use its busiest candidate pipe, with hysteresis so similar
+                    // pipes do not cause the display to jump between them.
+                    var active = new HashSet<ulong>();
+                    foreach (var group in candidates.GroupBy(c => c.Device).OrderBy(g => g.Key))
+                    {
+                        var best = group.OrderByDescending(c => c.Samples).ThenBy(c => c.Pipe).First();
+                        if (preferredPipes.TryGetValue(group.Key, out var previous))
+                        {
+                            var prior = group.FirstOrDefault(c => c.Pipe == previous);
+                            if (prior is not null && prior.Samples >= best.Samples * 0.8)
+                                best = prior;
+                        }
+                        preferredPipes[group.Key] = best.Pipe;
+                        active.Add(group.Key);
                         streams.Add(new
                         {
-                            key = $"{key.Device:X}-{key.Pipe:X}",
-                            label = $"{label} · endpoint {key.Pipe:X}",
-                            controller,
-                            hz = Math.Round(1000.0 / mean, 1),
-                            interval = Math.Round(mean, 6),
-                            jitter = Math.Round(jitter, 6),
-                            samples = intervals.Count
+                            key = $"{best.Device:X}",
+                            endpointKey = $"{best.Device:X}-{best.Pipe:X}",
+                            label = best.Label,
+                            controller = true,
+                            hz = best.Hz,
+                            interval = best.Interval,
+                            jitter = best.Jitter,
+                            samples = best.Samples
                         });
                     }
+                    foreach (var key in preferredPipes.Keys.Where(key => !active.Contains(key)).ToArray())
+                        preferredPipes.Remove(key);
                 }
-                send(new { type = "live-poll-data", streams });
+                send(new { type = "live-poll-data", streams, gamepadsDetected = hid.Count });
                 Thread.Sleep(100);
             }
             processing.GetAwaiter().GetResult();
@@ -218,7 +249,7 @@ internal static class LiveUsbPoll
     }
 
     // Only auto-identify a stream when its VID:PID matches a gamepad/joystick
-    // HID collection actually enumerated by Windows. Unidentified streams are labelled.
+    // HID collection actually enumerated by Windows. Unidentified streams are excluded.
     private static HashSet<(ushort, ushort)> ConnectedGamepads()
     {
         var result = new HashSet<(ushort, ushort)>();

@@ -242,7 +242,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.13</p>
+                  <p class="about-version" id="app-version">Version 1.0.14</p>
                 </div>
               </div>
               <div class="update-row">
@@ -368,8 +368,12 @@
             </div>
             <div class="usb-poll-card live-poll-card">
               <div class="live-poll-toolbar">
-                <label>USB endpoint
-                  <select id="live-poll-device" aria-label="USB endpoint"><option value="">Waiting for USB reports</option></select>
+                <div class="live-poll-detected" id="live-poll-detected">
+                  <span>Controller · Auto detect</span>
+                  <strong id="live-poll-detected-name">Waiting for a wired controller</strong>
+                </div>
+                <label id="live-poll-device-picker" hidden>Controller
+                  <select id="live-poll-device" aria-label="Choose connected controller"></select>
                 </label>
                 <button class="launch-btn alt" id="live-poll-reconnect" type="button">Reconnect</button>
               </div>
@@ -393,7 +397,7 @@
                 <div class="poll-stat"><span>Interval jitter (SD)</span><strong id="live-poll-jitter">—</strong></div>
                 <div class="poll-stat"><span>Intervals in window</span><strong id="live-poll-samples">—</strong></div>
               </div>
-              <p class="poll-hint">Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows may deliver ETW events in batches. Select the controller endpoint if it cannot be identified automatically.</p>
+              <p class="poll-hint">Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows may deliver ETW events in batches. Only detected gamepads are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them.</p>
             </div>
           </section>
 
@@ -504,7 +508,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.13 <span>Latest</span></div>
+                <div class="changelog-version">1.0.14 <span>Latest</span></div>
+                <h2>LivePoll automatic controller detection</h2>
+                <p>LivePoll now automatically selects a detected gamepad, hides unrelated USB devices, and only shows a selector when multiple controllers are detected.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.13</div>
                 <h2>Polling Rate Checker</h2>
                 <p>Choose DeepPoll or LivePoll. LivePoll adds continuous USB transfer timing, endpoint selection, a rolling graph, and theme-matched controls.</p>
               </article>
