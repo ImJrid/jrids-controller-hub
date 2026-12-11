@@ -64,7 +64,7 @@ You can also run `release/Jrids Controller Hub.exe` without installing.
 
 - Hyperstrike, Firebird, Suiovoi, and Marius setup/update launchers
 - Jrids gamepad tester
-- 8K USB poll testing, controller sellers, and built-in changelog
+- Polling Rate Checker (original DeepPoll and continuous LivePoll), controller sellers, and built-in changelog
 - Theme colors, photo backgrounds, and app info
 
 ## Socials
@@ -81,3 +81,25 @@ Needs [Git](https://git-scm.com/), [.NET 10 SDK](https://dotnet.microsoft.com/do
 dotnet publish JridsControllerHub.csproj -c Release -o release
 "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\JridsControllerHub.iss
 ```
+
+
+## LivePoll preview validation
+
+LivePoll uses a unique real-time Windows UCX ETW session, measures successful paired
+USB transfer completions, and displays rolling one-second timing statistics. It
+does not measure physical button latency or prove the USB bus polling interval.
+ETW may deliver events in batches. Administrator permission is required. The
+endpoint list identifies gamepad VID:PID matches when the hub trace supplies a
+mapping; ambiguous or unidentified streams require manual selection.
+
+Before publishing a Windows build:
+- Open Polling Rate Checker; verify each selection opens its own page.
+- Confirm DeepPoll produces the same result as version 1.0.12.
+- Open LivePoll, approve UAC, and compare known 125/1000/8000 Hz wired gamepads with DeepPoll.
+- Verify idle and active input, unplug/replug, multiple controllers and a high-rate mouse.
+- Confirm no misleading automatic selection of an unrelated USB stream.
+- Check that going Back stops tracing, reopening works, and cancelling UAC is recoverable.
+- Try light/dark backgrounds and several custom accent colors; check graph and buttons update.
+- Build the x64 installer, test update from v1.0.12, and only then publish a stable release.
+
+ETW field references: [MariusHeier/deeppoll](https://github.com/MariusHeier/deeppoll).

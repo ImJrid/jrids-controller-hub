@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.Pipes;
+using System.Text.Json.Nodes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
@@ -18,6 +20,12 @@ internal static class Program
                 ? args[1]
                 : Path.Combine(Path.GetTempPath(), "jrids-usb-poll.json");
             UsbKernelPoll.CaptureToFile(output, 8);
+            return;
+        }
+
+        if (args.Length == 2 && args[0] == "--live-poll")
+        {
+            LiveUsbPoll.Run(args[1]);
             return;
         }
 
@@ -86,6 +94,7 @@ internal sealed class HubForm : Form
         Controls.Add(_embedView);
         Controls.Add(_configBar);
         Layout += (_, _) => LayoutConfigView();
+        FormClosing += (_, _) => StopLivePoll();
         Load += async (_, _) =>
         {
             try
@@ -237,6 +246,19 @@ internal sealed class HubForm : Form
             return;
         }
 
+        if (type == "live-poll-start" && !string.IsNullOrWhiteSpace(toolId) && toolId.Length <= 80)
+        {
+            StopLivePoll();
+            _ = StartLivePollAsync(toolId);
+            return;
+        }
+
+        if (type == "live-poll-stop")
+        {
+            StopLivePoll();
+            return;
+        }
+
         if (type == "launch-tool")
         {
             BeginInvoke(() => LaunchBundledTool(toolId));
@@ -280,6 +302,105 @@ internal sealed class HubForm : Form
 
     private bool _updateInProgress;
     private bool _usbPollBusy;
+
+    private CancellationTokenSource? _livePollCancellation;
+
+    private void StopLivePoll()
+    {
+        var current = _livePollCancellation;
+        _livePollCancellation = null;
+        current?.Cancel();
+    }
+
+    private async Task StartLivePollAsync(string runId)
+    {
+        var cancellation = new CancellationTokenSource();
+        _livePollCancellation = cancellation;
+        var token = cancellation.Token;
+        var pipeName = "JridsLivePoll-" + Guid.NewGuid().ToString("N");
+        Process? child = null;
+
+        void Send(object message)
+        {
+            if (ReferenceEquals(_livePollCancellation, cancellation) && !IsDisposed && !Disposing)
+                PostWebJson(message);
+        }
+
+        try
+        {
+            // The helper may be elevated while the hub is not. Verify the connecting PID
+            // instead of CurrentUserOnly, which also checks the Windows elevation level.
+            using var server = new NamedPipeServerStream(pipeName, PipeDirection.In, 1,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            int expectedPid;
+            if (UsbKernelPoll.IsAdministrator())
+            {
+                expectedPid = Environment.ProcessId;
+                _ = Task.Run(() => LiveUsbPoll.Run(pipeName));
+            }
+            else
+            {
+                Send(new { type = "live-poll-status", id = runId, message = "Allow the Windows admin prompt to start live USB tracing." });
+                child = Process.Start(new ProcessStartInfo
+                {
+                    FileName = Environment.ProcessPath ?? Application.ExecutablePath,
+                    Arguments = "--live-poll " + pipeName,
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+                if (child is null) throw new InvalidOperationException("Could not start LivePoll.");
+                expectedPid = child.Id;
+            }
+
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(45));
+                await server.WaitForConnectionAsync(timeout.Token);
+            }
+
+            if (!GetNamedPipeClientProcessId(server.SafePipeHandle, out var actualPid)
+                || actualPid != (uint)expectedPid)
+                throw new InvalidOperationException("LivePoll helper could not be verified.");
+
+            using var reader = new StreamReader(server);
+            while (!token.IsCancellationRequested)
+            {
+                var line = await reader.ReadLineAsync(token);
+                if (line is null) break;
+                var payload = JsonNode.Parse(line)?.AsObject();
+                if (payload is null) continue;
+                payload["id"] = runId;
+                Send(payload);
+            }
+            if (!token.IsCancellationRequested)
+                Send(new { type = "live-poll-status", id = runId, message = "Capture ended. Use Reconnect or reopen LivePoll." });
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (OperationCanceledException)
+        {
+            Send(new { type = "live-poll-error", id = runId, message = "LivePoll helper did not connect. Allow the admin prompt and try again." });
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            Send(new { type = "live-poll-error", id = runId, message = "Admin prompt cancelled. Reconnect to retry." });
+        }
+        catch (Exception ex)
+        {
+            Send(new { type = "live-poll-error", id = runId, message = ex.Message });
+        }
+        finally
+        {
+            if (ReferenceEquals(_livePollCancellation, cancellation)) _livePollCancellation = null;
+            child?.Dispose();
+            cancellation.Dispose();
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeClientProcessId(
+        Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint clientProcessId);
 
     private async Task StartUsbPollAsync()
     {

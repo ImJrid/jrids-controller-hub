@@ -1841,3 +1841,32 @@ h1 {
     width: min(320px, 90%);
   }
 }
+
+
+/* LivePoll reuses the app's live theme variables and existing launch buttons. */
+.tile-glow.poll { background: var(--accent); }
+.poll-nav-label { font-size: 11px; }
+#view-deeppoll.active, #view-livepoll.active {
+  display: flex; flex-direction: column; min-height: calc(100vh - 140px);
+}
+.poll-choice-actions .launch-btn { min-width: 148px; }
+.poll-choice-actions { margin-bottom: 18px; }
+.live-poll-card { gap: 12px; }
+.live-poll-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.live-poll-toolbar label { display: flex; flex-direction: column; gap: 6px; flex: 1; font-size: 12px; color: var(--muted); }
+.live-poll-toolbar select {
+  background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; min-height: 40px; padding: 8px; font: inherit; width: 100%;
+}
+.live-poll-toolbar select:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.live-poll-headline { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.live-poll-headline span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.live-poll-headline strong { color: var(--accent); font: 700 50px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.live-poll-chart { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 12px; }
+.live-poll-chart svg { display: block; width: 100%; height: clamp(115px, 22vh, 210px); }
+.live-poll-grid { stroke: var(--line); stroke-width: 1; fill: none; }
+.live-poll-labels { fill: var(--muted); font: 11px var(--font); }
+#live-poll-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.live-poll-chart-caption { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; padding: 3px 8px 0 8%; }
+.live-poll-stats { margin: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; }
+.live-poll-stats .poll-stat strong { font-size: 23px; font-variant-numeric: tabular-nums; }
