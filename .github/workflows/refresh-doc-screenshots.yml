@@ -1,0 +1,52 @@
+name: Refresh v1.0.14 README screenshots
+on:
+  push:
+    branches: [docs-v1.0.14-screenshots]
+    paths:
+      - '.github/workflows/refresh-doc-screenshots.yml'
+permissions:
+  contents: write
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    env:
+      EXPECTED_SOURCE_SHA: 4799e67456b01e2bdc10eeacba4e8d5ec5101bf5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Install browser capture tooling
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Capture actual app web interface
+        run: node .github/scripts/capture-doc-screenshots.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jrids-v1.0.14-doc-screenshots
+          path: |
+            docs/screenshots/*.png
+            README.md
+          if-no-files-found: error
+      - name: Commit only the refreshed screenshots and README to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$EXPECTED_SOURCE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/jrids-doc-output" "$EXPECTED_SOURCE_SHA"
+          out="$RUNNER_TEMP/jrids-doc-output"
+          cp README.md "$out/README.md"
+          cp docs/screenshots/{home,marius,tester,usbpoll,deeppoll,livepoll,sellers,changelog,settings,settings-legal,home-custom-background}.png "$out/docs/screenshots/"
+          git -C "$out" add README.md docs/screenshots
+          git -C "$out" diff --cached --stat
+          git -C "$out" diff --cached --name-only | while IFS= read -r file; do
+            case "$file" in README.md|docs/screenshots/*.png) ;; *) echo "Unexpected changed path: $file"; exit 1;; esac
+          done
+          git -C "$out" config user.name "github-actions[bot]"
+          git -C "$out" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$out" commit -m "Refresh v1.0.14 README screenshots and document LivePoll examples"
+          git -C "$out" push origin HEAD:main
