@@ -1870,3 +1870,10 @@ h1 {
 .live-poll-chart-caption { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; padding: 3px 8px 0 8%; }
 .live-poll-stats { margin: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; }
 .live-poll-stats .poll-stat strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+
+
+/* Controller-only LivePoll selection. Match the existing theme and honor hidden. */
+.live-poll-toolbar [hidden] { display: none !important; }
+.live-poll-detected { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 40px; }
+.live-poll-detected span { color: var(--muted); font-size: 12px; }
+.live-poll-detected strong { color: var(--text); font-weight: 600; }

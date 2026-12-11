@@ -89,8 +89,12 @@ LivePoll uses a unique real-time Windows UCX ETW session, measures successful pa
 USB transfer completions, and displays rolling one-second timing statistics. It
 does not measure physical button latency or prove the USB bus polling interval.
 ETW may deliver events in batches. Administrator permission is required. The
-endpoint list identifies gamepad VID:PID matches when the hub trace supplies a
-mapping; ambiguous or unidentified streams require manual selection.
+controller list only contains USB devices whose VID:PID matches a gamepad HID
+collection currently enumerated by Windows. A matching gamepad is selected
+automatically; the selector is shown only when multiple controllers have matching
+USB reports. Unidentified streams and unrelated USB devices are not shown.
+Composite gamepads use their busiest candidate pipe, with hysteresis. If a
+controller's USB identification is unavailable, LivePoll waits instead of guessing.
 
 Before publishing a Windows build:
 - Open Polling Rate Checker; verify each selection opens its own page.
