@@ -2,35 +2,33 @@
 
 Windows launcher and gamepad tester created by [Jrids](https://x.com/imjrid).
 
-## Screenshots
+## Screenshots — v1.0.14
+
+Current app-owned pages captured from the released interface in a browser at 1600 × 1000. The controller tester, DeepPoll and LivePoll use simulated example data to illustrate the interface; these are not hardware benchmark results.
 
 **Home**
 
 ![Jrids Controller Hub home](docs/screenshots/home.png)
 
-**Hyperstrike**
+**Marius — Setup and seiðr**
 
-![Hyperstrike config inside Jrids Controller Hub](docs/screenshots/hyperstrike.png)
+![Marius launcher selection](docs/screenshots/marius.png)
 
-**Firebird**
+**Gamepad Tester — simulated input**
 
-![Firebird config inside Jrids Controller Hub](docs/screenshots/firebird.png)
+![Jrids gamepad tester with example data](docs/screenshots/tester.png)
 
-**Suiovoi**
+**Polling Rate Checker — choose DeepPoll or LivePoll**
 
-![Suiovoi setup page](docs/screenshots/suiovoi.png)
+![Polling Rate Checker selection](docs/screenshots/usbpoll.png)
 
-**Marius**
+**DeepPoll — simulated benchmark results**
 
-![Marius setup page](docs/screenshots/marius.png)
+![DeepPoll example timing distribution](docs/screenshots/deeppoll.png)
 
-**Gamepad Tester**
+**LivePoll — automatic controller selection and simulated rolling measurements**
 
-![Jrids gamepad tester](docs/screenshots/tester.png)
-
-**8K Poll**
-
-![Jrids 8K poll rate](docs/screenshots/usbpoll.png)
+![LivePoll example rolling graph](docs/screenshots/livepoll.png)
 
 **Controller Sellers**
 
@@ -40,13 +38,25 @@ Windows launcher and gamepad tester created by [Jrids](https://x.com/imjrid).
 
 ![Jrids Controller Hub changelog](docs/screenshots/changelog.png)
 
-**Settings**
+**Settings — accent, background and updates**
 
 ![Jrids Controller Hub settings](docs/screenshots/settings.png)
+
+**Custom background image — example**
+
+![Home with a sample user-uploaded background](docs/screenshots/home-custom-background.png)
 
 **Legal notice**
 
 ![Jrids Controller Hub legal notice](docs/screenshots/settings-legal.png)
+
+### Earlier native Windows captures
+
+The vendor configurators open in a separate native WebView2 surface. The original screenshots are kept here as references; they have not been recaptured for v1.0.14.
+
+- [Hyperstrike configurator](docs/screenshots/hyperstrike.png)
+- [Firebird configurator](docs/screenshots/firebird.png)
+- [Earlier Suiovoi setup page](docs/screenshots/suiovoi.png)
 
 ## Install
 
