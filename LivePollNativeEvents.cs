@@ -12,6 +12,14 @@ internal static class LivePollNativeEvents
     internal sealed record HubDevice(string Path, byte[] Configuration, Dictionary<string, object?> Topology);
     internal sealed record Completion(uint NtStatus, uint UrbStatus, uint Flags);
 
+    public static byte? ReadInterruptInEndpoint(byte[] bytes, int pointerSize, int version)
+    {
+        if (pointerSize is not (4 or 8) || version != 0 || bytes.Length != 3 * pointerSize + 7) return null;
+        var descriptor = bytes.AsSpan(3 * pointerSize);
+        return descriptor[0] == 7 && descriptor[1] == 5 &&
+            LivePollAttribution.InterruptIn(descriptor[2], descriptor[3]) ? descriptor[2] : null;
+    }
+
     public static Completion? ReadCompletion(byte[] bytes, int pointerSize, int version)
     {
         if (pointerSize is not (4 or 8) || version is < 0 or > 1) return null;

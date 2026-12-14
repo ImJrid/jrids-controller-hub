@@ -413,7 +413,7 @@ function applyLivePoll(data) {
     livePollText("status", data.ambiguous > 0
       ? "Multiple controller input endpoints match. A rate cannot be safely attributed; no busiest-pipe fallback is used."
       : data.gamepadsDetected > 0
-      ? "Gamepad detected. Waiting for a verified USB device, HID interface and interrupt-IN endpoint. Replug the controller over USB; unsupported or missing metadata cannot produce a verified reading."
+      ? "Gamepad detected. Waiting for a verified USB device, HID/XInput interface and interrupt-IN endpoint. Replug the controller over USB; unsupported or missing metadata cannot produce a verified reading."
       : "Connect a wired gamepad. Other USB devices are automatically ignored.");
     return;
   }
@@ -429,7 +429,7 @@ function applyLivePoll(data) {
   }
   livePollText("status", stream.lastReportAgeMs > 500
     ? "No recent controller completions. The five-second rate includes this pause; check the USB connection."
-    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 100 ms refresh");
+    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 100 ms refresh • 500 ms delivery allowance");
   livePollText("timing", `Median ${Number(stream.median || 0).toFixed(4)} ms • P95 ${Number(stream.p95 || 0).toFixed(4)} ms • Longest interval ${Number(stream.maxGap || 0).toFixed(4)} ms • Current silence ${Number(stream.lastReportAgeMs || 0).toFixed(0)} ms • Timestamp ties ${stream.ties || 0}`);
   livePollText("hz", formatLiveHz(stream.hz));
   livePollText("interval", Number(stream.interval).toFixed(4) + " ms");

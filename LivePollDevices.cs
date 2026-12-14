@@ -8,6 +8,10 @@ internal static class LivePollDevices
 {
     internal sealed record Gamepad(string Instance, int Interface);
 
+    internal static bool IsPhysicalUsbDevice(string value) =>
+        value.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) &&
+        !Regex.IsMatch(value, @"&(MI|IG)_[0-9A-F]{2}", RegexOptions.IgnoreCase);
+
     public static HashSet<Gamepad> Connected()
     {
         var result = new HashSet<Gamepad>();
@@ -37,7 +41,7 @@ internal static class LivePollDevices
                 var value = id.ToString().ToUpperInvariant();
                 var match = Regex.Match(value, @"&MI_([0-9A-F]{2})");
                 if (match.Success) iface = Convert.ToInt32(match.Groups[1].Value, 16);
-                if (value.StartsWith(@"USB\VID_") && !match.Success)
+                if (IsPhysicalUsbDevice(value))
                 {
                     result.Add(new Gamepad(value, iface));
                     break;

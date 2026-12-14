@@ -6,7 +6,7 @@ using Microsoft.Diagnostics.Tracing.Session;
 
 namespace JridsControllerHub;
 
-// Observes successful completions on a verified controller HID interrupt-IN pipe.
+// Observes successful completions on a verified controller interrupt-IN pipe.
 // Completion timing is neither button latency nor the physical USB bus schedule.
 internal static class LiveUsbPoll
 {
@@ -121,9 +121,8 @@ internal static class LiveUsbPoll
                 {
                     if ((int)data.ID == 17)
                     { descriptors.Remove(endpointKey); endpoints.Remove(endpointKey); return; }
-                    var address = Number(data, "fid_bEndpointAddress", "fid_UCX_Endpoint_Descriptor");
-                    var attributes = Number(data, "fid_bmAttributes", "fid_UCX_Endpoint_Descriptor");
-                    if (LivePollAttribution.InterruptIn(address, attributes))
+                    var address = LivePollNativeEvents.ReadInterruptInEndpoint(data.EventData(), data.PointerSize, data.Version);
+                    if (address.HasValue)
                     {
                         if (descriptors.Count >= 4096) throw new InvalidOperationException("USB endpoint limit reached; reconnect LivePoll.");
                         if ((int)data.ID == 16) endpoints.Remove(endpointKey);
@@ -198,7 +197,7 @@ internal static class LiveUsbPoll
                         acceptAfter = Now;
                     }
                     var now = Now;
-                    // Never pick the busiest pipe: multiple matching HID pipes are ambiguous.
+                    // Never pick the busiest pipe: multiple matching controller pipes are ambiguous.
                     var groups = descriptors.Keys.Where(k => Verified(k, out _)).GroupBy(k => topology.Resolve(k.Device, gamepads)!);
                     foreach (var group in groups)
                     {
@@ -206,7 +205,9 @@ internal static class LiveUsbPoll
                         if (keys.Length != 1) { ambiguous++; continue; }
                         var key = keys[0];
                         if (!endpoints.TryGetValue(key, out var endpoint)) continue;
-                        var reading = endpoint.Window.Read(now);
+                        // Fixed wall-clock lag allows ETW buffers to arrive without treating delivery latency
+                        // as missing controller reports. It never follows the last event, so stalls still decay.
+                        var reading = endpoint.Window.Read(now - 500, now);
                         streams.Add(new
                         {
                             key = group.Key,
