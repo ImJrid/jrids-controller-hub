@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.18";
+const APP_VERSION = "1.0.19";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -435,7 +435,7 @@ function applyLivePoll(data) {
       ? "Controller detected · checking USB timing"
       : `${data.gamepadsDetected} controllers detected · checking USB timing`);
     livePollText("status", data.ambiguous > 0
-      ? "Conflicting USB handles refer to the same controller input. Click Reconnect; if this persists, reconnect the controller over USB."
+      ? `Windows reports duplicate registrations for one controller input. LivePoll refreshes USB metadata every five seconds. ${data.conflictDetails || ""} Completed refreshes: ${data.inventoryPasses || 0}. If this remains, share this status with support.`
       : data.gamepadsDetected > 0
       ? "Gamepad detected. Waiting for a verified USB device, HID/XInput interface and interrupt-IN endpoint. Replug the controller over USB; unsupported or missing metadata cannot produce a verified reading."
       : "Connect a wired gamepad. Other USB devices are automatically ignored.");

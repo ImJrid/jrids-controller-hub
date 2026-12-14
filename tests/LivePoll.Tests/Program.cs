@@ -93,6 +93,39 @@ foreach (bool hubFirst in new[] { true, false })
 Check(LivePollTopology.PortPath(2U, new uint[] { 3, 0, 0, 0, 0, 0 }) is null, "incomplete topology rejected");
 var noPci = new Dictionary<string, object?>(ucxController) { ["fid_PciVendorId"] = 0U };
 Check(LivePollTopology.ControllerAddress(noPci.GetValueOrDefault) is null, "zero PCI metadata cannot create a false match");
+// A replaced endpoint may remain cached if no delete event was observed.
+// A full inventory is authoritative; partial or overlapping inventories are not.
+var inventory = new LivePollRundown();
+Check(inventory.End() is null, "unmatched end cannot retire registrations");
+inventory.Begin();
+inventory.Pipe(0x200, 0x1000);
+inventory.Device(0x300);
+var snapshot = inventory.End();
+Check(snapshot is not null && snapshot.Pipes.SetEquals(new[] {(0x200UL,0x1000UL)}), "complete inventory identifies current pipe");
+Check(snapshot!.Devices.SetEquals(new[] {0x200UL,0x300UL}), "device without input retained");
+var cached = new HashSet<(ulong Device,ulong Pipe)> { (0x200,0x1000),(0x200,0x999),(0x999,0x123) };
+cached.RemoveWhere(k=>!snapshot.Pipes.Contains(k));
+Check(cached.SetEquals(new[] {(0x200UL,0x1000UL)}), "obsolete aliases and old device registrations retire after complete snapshot");
+inventory.Begin(); inventory.Pipe(0x200,0x1000);
+inventory.Pipe(0x200,0x2000); // Newly opened endpoint during inventory, even if quiet.
+snapshot=inventory.End();
+Check(snapshot!.Pipes.Count==2,"current quiet inputs are never pruned by lack of traffic");
+inventory.Begin(); inventory.Pipe(0x200,0x1000); inventory.Begin();
+Check(inventory.End() is null && inventory.End() is null,"overlapping rundown cannot prune from mixed snapshots");
+inventory.Begin(); inventory.Pipe(0x200,0x1000); inventory.Clear();
+Check(inventory.End() is null && inventory.Completed==0,"loss clears partial inventory");
+inventory.Begin(); snapshot=inventory.End();
+Check(snapshot is not null && snapshot.Pipes.Count==0,"complete empty inventory removes disconnected entries");
+var staleTopology = new LivePollTopology();
+staleTopology.ObserveUcx(3,ucxController.GetValueOrDefault);
+staleTopology.ObserveHub(id,hubDevice.GetValueOrDefault);
+staleTopology.ObserveUcx(5,ucxDevice.GetValueOrDefault);
+var replacementDevice=new Dictionary<string,object?>(ucxDevice) {["fid_UsbDevice"]=0x201UL};
+staleTopology.ObserveUcx(5,replacementDevice.GetValueOrDefault);
+staleTopology.RetainDevices(new HashSet<ulong>{0x201});
+Check(staleTopology.Resolve(0x200,pads) is null && staleTopology.Resolve(0x201,pads)==id,
+    "completed inventory retires replaced UCX device without losing current controller");
+Console.WriteLine("Complete USB inventory, stale handle recovery and incomplete snapshot tests passed.");
 Console.WriteLine("UCX/USBHUB3 device-detection regression tests passed.");
 
 Check(LivePollAttribution.InstanceFromPath(@"\??\USB#VID_1234&PID_5678#SERIAL1#{GUID}") == id,
