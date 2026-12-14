@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.14";
+const APP_VERSION = "1.0.15";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -288,6 +288,7 @@ const formatLiveHz = (v) => Number(v).toLocaleString(undefined, { maximumFractio
 
 function resetLivePollStats() {
   livePollHistory = [];
+  livePollText("timing", "");
   livePollCount = 0; livePollSum = 0; livePollMin = Infinity; livePollMax = 0;
   livePollStartTime = performance.now();
   livePollLastTimestamp = null;
@@ -304,7 +305,9 @@ function startLivePoll() {
   livePollOptionsSignature = "";
   resetLivePollStats();
   renderLivePollDevices([]);
-  livePollText("status", "Starting USB kernel capture…");
+  livePollText("quality", "");
+  livePollText("timing", "");
+  livePollText("status", "Administrator permission required. Allow the Windows prompt to start continuous USB capture…");
   if (!window.chrome?.webview) {
     livePollText("status", "LivePoll is available in the Windows desktop app.");
     return;
@@ -352,8 +355,8 @@ function livePollControllers(data) {
   const streams = Array.isArray(data.streams) ? data.streams : [];
   return streams
     .filter(s => s && s.controller === true && typeof s.key === "string" && s.key.length > 0
-      && Number.isFinite(s.hz) && s.hz > 0 && Number.isFinite(s.samples) && s.samples >= 3
-      && Number.isFinite(s.interval) && s.interval > 0 && Number.isFinite(s.jitter))
+      && s.verified === true && Number.isFinite(s.hz) && s.hz >= 0 && Number.isFinite(s.samples) && s.samples >= 0
+      && Number.isFinite(s.interval) && s.interval >= 0 && Number.isFinite(s.jitter))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 
@@ -377,7 +380,7 @@ function applyLivePoll(data) {
   if (!livePollRun || data.id !== livePollRun) return;
   if (data.type === "live-poll-error" || data.type === "live-poll-status") {
     livePollText("status", data.message || "Capture stopped.");
-    if (data.type === "live-poll-error") {
+    if (data.type === "live-poll-error" || data.stopped === true) {
       livePollRun = null;
       livePollChoice = "";
       livePollEndpoint = "";
@@ -387,6 +390,11 @@ function applyLivePoll(data) {
     return;
   }
   if (data.type !== "live-poll-data") return;
+  const warnings = [];
+  if (data.lostEvents > 0) warnings.push(`${data.lostEvents} ETW events lost this capture; affected samples were discarded and warmup restarted`);
+  if (data.failedTransfers > 0) warnings.push(`${data.failedTransfers} failed controller transfers`);
+  if (data.missingStatus > 0) warnings.push(`${data.missingStatus} completions excluded because status/direction was unavailable`);
+  livePollText("quality", warnings.length ? warnings.join(" • ") : "No ETW event loss reported. Hardware accuracy has not been independently verified.");
   const streams = livePollControllers(data);
   const next = streams.find(s => s.key === livePollChoice) || streams[0];
   const nextChoice = next?.key || "";
@@ -399,12 +407,27 @@ function applyLivePoll(data) {
   renderLivePollDevices(streams);
   const stream = next;
   if (!stream) {
-    livePollText("status", data.gamepadsDetected > 0
-      ? "Gamepad detected. Waiting for matching USB reports. If needed, reconnect the controller over USB."
+    livePollText("status", data.ambiguous > 0
+      ? "Multiple controller input endpoints match. A rate cannot be safely attributed; no busiest-pipe fallback is used."
+      : data.gamepadsDetected > 0
+      ? "Gamepad detected. Waiting for a verified USB device, HID interface and interrupt-IN endpoint. Replug the controller over USB; unsupported or missing metadata cannot produce a verified reading."
       : "Connect a wired gamepad. Other USB devices are automatically ignored.");
     return;
   }
-  livePollText("status", "Controller detected automatically • rolling one-second transfer timing");
+  if (!stream.ready || stream.overflows > 0) {
+    for (const id of ["hz", "avg", "range", "interval", "jitter", "samples"]) livePollText(id, "—");
+    livePollText("timing", "");
+    livePollText("status", stream.overflows > 0
+      ? "Capture sample buffer overflowed. Reading unavailable; close other tracing tools and click Reconnect."
+      : `Warming up: ${Math.min(5, (stream.coverageMs || 0) / 1000).toFixed(1)} / 5.0 seconds • verified controller interrupt-IN endpoint`);
+    livePollHistory.push({ t: performance.now(), hz: null });
+    drawLivePollGraph();
+    return;
+  }
+  livePollText("status", stream.lastReportAgeMs > 500
+    ? "No recent controller completions. The five-second rate includes this pause; check the USB connection."
+    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 100 ms refresh");
+  livePollText("timing", `Median ${Number(stream.median || 0).toFixed(4)} ms • P95 ${Number(stream.p95 || 0).toFixed(4)} ms • Longest interval ${Number(stream.maxGap || 0).toFixed(4)} ms • Current silence ${Number(stream.lastReportAgeMs || 0).toFixed(0)} ms • Timestamp ties ${stream.ties || 0}`);
   livePollText("hz", formatLiveHz(stream.hz));
   livePollText("interval", Number(stream.interval).toFixed(4) + " ms");
   livePollText("jitter", Number(stream.jitter).toFixed(4) + " ms");

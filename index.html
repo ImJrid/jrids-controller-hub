@@ -242,7 +242,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.14</p>
+                  <p class="about-version" id="app-version">Version 1.0.15</p>
                 </div>
               </div>
               <div class="update-row">
@@ -379,7 +379,7 @@
               </div>
               <p class="poll-status" id="live-poll-status" role="status">Waiting for live USB capture.</p>
               <div class="live-poll-headline">
-                <span>Rolling polling rate</span>
+                <span>Rolling USB completion rate · 5 seconds</span>
                 <strong id="live-poll-hz">—</strong>
               </div>
               <div class="live-poll-chart">
@@ -395,9 +395,12 @@
                 <div class="poll-stat"><span>Min / max (rolling windows)</span><strong id="live-poll-range">—</strong></div>
                 <div class="poll-stat"><span>Mean interval</span><strong id="live-poll-interval">—</strong></div>
                 <div class="poll-stat"><span>Interval jitter (SD)</span><strong id="live-poll-jitter">—</strong></div>
-                <div class="poll-stat"><span>Intervals in window</span><strong id="live-poll-samples">—</strong></div>
+                <div class="poll-stat"><span>Completions in window</span><strong id="live-poll-samples">—</strong></div>
               </div>
-              <p class="poll-hint">Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows may deliver ETW events in batches. Only detected gamepads are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them.</p>
+              <p class="poll-hint" id="live-poll-timing"></p>
+              <p class="poll-hint" id="live-poll-quality" role="status"></p>
+              <p class="poll-hint"><strong>Administrator permission required.</strong> Allow the Windows prompt when you enter LivePoll. If you decline, click Reconnect and allow it. If capture still fails, close the hub, right-click Jrids Controller Hub and choose <strong>Run as administrator</strong>, then reopen LivePoll.</p>
+              <p class="poll-hint">Five-second warmup, then continuous five-second rolling windows refreshed every 100 ms. Long intervals and pauses are retained, not filtered out. Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows may deliver ETW events in batches. Only gamepads with matching device-instance, HID-interface and interrupt-IN endpoint metadata are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them.</p>
             </div>
           </section>
 
@@ -508,7 +511,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.14 <span>Latest</span></div>
+                <div class="changelog-version">1.0.15 <span>Latest</span></div>
+                <h2>Deeper LivePoll readings</h2>
+                <p>Five-second rolling capture with warmup, verified controller USB input endpoints, interval percentiles and visible ETW loss warnings. Clear administrator guidance and continuous capture cleanup. Hardware accuracy still needs physical-controller validation.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.14</div>
                 <h2>LivePoll automatic controller detection</h2>
                 <p>LivePoll now automatically selects a detected gamepad, hides unrelated USB devices, and only shows a selector when multiple controllers are detected.</p>
               </article>

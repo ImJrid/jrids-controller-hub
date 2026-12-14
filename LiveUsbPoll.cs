@@ -1,298 +1,278 @@
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Session;
 
 namespace JridsControllerHub;
 
-// Live UCX transfer-completion observer. It never reads the contents of input reports
-// and never claims that a USB transfer's completion time is button-to-PC latency.
+// Observes successful completions on a verified controller HID interrupt-IN pipe.
+// Completion timing is neither button latency nor the physical USB bus schedule.
 internal static class LiveUsbPoll
 {
     private const string PipePrefix = "JridsLivePoll-";
-    private static readonly Regex VidPid = new(
-        @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Guid Ucx = TraceEventProviders.GetProviderGuidByName("Microsoft-Windows-USB-UCX");
+    private static readonly Guid Hub = TraceEventProviders.GetProviderGuidByName("Microsoft-Windows-USB-USBHUB3");
+    private const ulong Keywords = 0x8041; // Default + rundown + transfer summaries; no report payloads.
 
-    public static void Run(string pipeName)
+    public static void Run(string pipeName, CancellationToken cancellation = default)
     {
-        if (!pipeName.StartsWith(PipePrefix, StringComparison.Ordinal)
-            || !Guid.TryParseExact(pipeName[PipePrefix.Length..], "N", out _)) return;
+        if (!pipeName.StartsWith(PipePrefix, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(pipeName[PipePrefix.Length..], "N", out _)) return;
         try
         {
             using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.Out);
-            pipe.Connect(45000);
+            pipe.ConnectAsync(45000, cancellation).GetAwaiter().GetResult();
             using var writer = new StreamWriter(pipe) { AutoFlush = true };
             void Send(object value) => writer.WriteLine(JsonSerializer.Serialize(value));
             if (!UsbKernelPoll.IsAdministrator())
             {
-                Send(new { type = "live-poll-error", message = "Administrator rights are required for USB ETW tracing." });
+                Send(new { type = "live-poll-error", message = "Administrator permission is required. Close the hub, right-click Jrids Controller Hub and choose Run as administrator, then reopen LivePoll." });
                 return;
             }
-            try { Capture(Send); }
-            catch (IOException) { } // Hub closed the pipe: stop tracing.
+            try { Capture(Send, cancellation); }
+            catch (IOException) { } // Parent closed the pipe: dispose the ETW session.
             catch (Exception ex)
             {
-                try { Send(new { type = "live-poll-error", message = ex.Message }); }
+                try { Send(new { type = "live-poll-error", message = "USB capture failed: " + ex.Message + " Close the hub and reopen it with Run as administrator, then retry LivePoll." }); }
                 catch (IOException) { }
             }
         }
         catch (IOException) { }
         catch (TimeoutException) { }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
     }
 
-    private sealed class Endpoint
+    private sealed record Descriptor(byte Address);
+    private sealed class Endpoint(long id)
     {
-        public Queue<double> Times { get; } = new();
-        public long LastSeen { get; set; }
+        public long Id { get; } = id;
+        public LivePollWindow Window { get; } = new();
     }
+    private static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
 
-    private sealed record ControllerReading(ulong Device, ulong Pipe, string Label,
-        double Hz, double Interval, double Jitter, int Samples);
-
-    private static void Capture(Action<object> send)
+    private static void Capture(Action<object> send, CancellationToken cancellation)
     {
         var gate = new object();
-        var pending = new Dictionary<ulong, (ulong Device, ulong Pipe)>();
-        var names = new Dictionary<ulong, (ushort Vid, ushort Pid)>();
+        var names = new Dictionary<ulong, string>();
+        var configurations = new Dictionary<string, Dictionary<byte, int>>();
+        var descriptors = new Dictionary<(ulong Device, ulong Pipe), Descriptor>();
         var endpoints = new Dictionary<(ulong Device, ulong Pipe), Endpoint>();
-        // Keep the best active report pipe per controller, not a list of raw USB endpoints.
-        var preferredPipes = new Dictionary<ulong, ulong>();
-
-        using var session = new TraceEventSession("JridsLivePoll-" + Guid.NewGuid().ToString("N"));
-        session.StopOnDispose = true;
+        var gamepads = new HashSet<LivePollDevices.Gamepad>();
+        long failedTransfers = 0, missingStatus = 0, generation = 0;
+        int lost = 0;
+        double acceptAfter = Now;
+        using var session = new TraceEventSession(PipePrefix + Guid.NewGuid().ToString("N"))
+        {
+            StopOnDispose = true,
+            BufferSizeMB = 64
+        };
         var source = session.Source;
+
+        bool Verified((ulong Device, ulong Pipe) key, out string instance)
+        {
+            instance = "";
+            if (!names.TryGetValue(key.Device, out var id) || !descriptors.TryGetValue(key, out var descriptor) ||
+                !configurations.TryGetValue(id, out var interfaces) ||
+                !interfaces.TryGetValue(descriptor.Address, out var iface) ||
+                !gamepads.Contains(new LivePollDevices.Gamepad(id, iface))) return false;
+            instance = id;
+            return true;
+        }
+
         source.Dynamic.All += data =>
         {
-            var provider = data.ProviderName ?? "";
-            if (provider.Contains("USBHUB3", StringComparison.OrdinalIgnoreCase))
-            {
-                var device = Number(data, "fid_UsbDevice");
-                var path = Field(data, "fid_DeviceInterfacePath")?.ToString() ?? "";
-                var match = VidPid.Match(path);
-                if (device != 0 && match.Success)
-                {
-                    lock (gate)
-                    {
-                        if (names.Count >= 1024) names.Clear();
-                        names[device] = (Convert.ToUInt16(match.Groups[1].Value, 16),
-                                         Convert.ToUInt16(match.Groups[2].Value, 16));
-                    }
-                }
-                return;
-            }
-            if (!provider.Contains("USB-UCX", StringComparison.OrdinalIgnoreCase)) return;
-            var name = data.EventName ?? "";
-            if (!name.Contains("BULK_OR_INTERRUPT", StringComparison.OrdinalIgnoreCase)) return;
-            var urb = Number(data, "fid_URB_Ptr");
-            if (urb == 0) return;
+            if (data.ProviderGuid != Ucx && data.ProviderGuid != Hub) return;
             lock (gate)
             {
-                if (name.Contains("/Start", StringComparison.OrdinalIgnoreCase))
+                var device = Number(data, "fid_UsbDevice");
+                var path = Field(data, "fid_DeviceInterfacePath") as string;
+                if (path is not null)
                 {
-                    var device = Number(data, "fid_UsbDevice");
-                    var pipe = Number(data, "fid_PipeHandle");
-                    if (device == 0 || pipe == 0) return;
-                    var vid = (ushort)Number(data, "fid_idVendor");
-                    var pid = (ushort)Number(data, "fid_idProduct");
-                    if (vid != 0) names[device] = (vid, pid);
-                    // When present, USB transfer flags identify the IN direction.
-                    var flags = Field(data, "fid_TransferFlags");
-                    if (flags is not null && (Number(data, "fid_TransferFlags") & 1UL) == 0)
+                    var instance = LivePollAttribution.InstanceFromPath(path);
+                    if (instance.StartsWith(@"USB\VID_"))
                     {
-                        pending.Remove(urb);
-                        return;
+                        // UCX and USBHUB3 handles are not assumed to share a namespace.
+                        if (data.ProviderGuid == Ucx && device is > 0)
+                        {
+                            if (names.Count >= 4096) throw new InvalidOperationException("USB device metadata limit reached; reconnect LivePoll.");
+                            if (names.TryGetValue(device.Value, out var oldInstance) && oldInstance != instance)
+                            {
+                                foreach (var key in descriptors.Keys.Where(k => k.Device == device.Value).ToArray())
+                                { descriptors.Remove(key); endpoints.Remove(key); }
+                            }
+                            names[device.Value] = instance;
+                        }
+                        if (data.ProviderGuid == Hub && Field(data, "fid_ConfigurationDescriptor") is byte[] config)
+                        {
+                            if (configurations.Count >= 4096) throw new InvalidOperationException("USB configuration limit reached; reconnect LivePoll.");
+                            var mapping = LivePollAttribution.Interfaces(config);
+                            if (configurations.TryGetValue(instance, out var priorMapping) &&
+                                !priorMapping.OrderBy(p => p.Key).SequenceEqual(mapping.OrderBy(p => p.Key)))
+                                foreach (var key in endpoints.Keys.Where(k => names.GetValueOrDefault(k.Device) == instance).ToArray())
+                                    endpoints.Remove(key);
+                            configurations[instance] = mapping;
+                        }
                     }
-                    if (pending.Count >= 65536) pending.Clear();
-                    pending[urb] = (device, pipe);
                 }
-                else if (name.Contains("/Stop", StringComparison.OrdinalIgnoreCase))
+                if (data.ProviderGuid != Ucx || device is null or 0) return;
+                var pipe = Number(data, "fid_PipeHandle");
+                if ((int)data.ID == 15) // UCX_DEVICE_DELETE
                 {
-                    if (!pending.Remove(urb, out var key)) return;
-                    if (Number(data, "fid_IRP_NtStatus") != 0) return;
-                    if (!endpoints.TryGetValue(key, out var endpoint))
-                    {
-                        if (endpoints.Count >= 128) return;
-                        endpoints[key] = endpoint = new Endpoint();
-                    }
-                    var t = data.TimeStampRelativeMSec;
-                    endpoint.LastSeen = Stopwatch.GetTimestamp();
-                    endpoint.Times.Enqueue(t);
-                    while (endpoint.Times.Count > 16000 ||
-                           (endpoint.Times.Count > 0 && endpoint.Times.Peek() < t - 1300))
-                        endpoint.Times.Dequeue();
+                    names.Remove(device.Value);
+                    foreach (var key in descriptors.Keys.Where(k => k.Device == device.Value).ToArray())
+                    { descriptors.Remove(key); endpoints.Remove(key); }
+                    return;
                 }
+                if (pipe is null or 0) return;
+                var endpointKey = (Device: device.Value, Pipe: pipe.Value);
+                if ((int)data.ID is 6 or 16 or 17) // Endpoint rundown/create/delete.
+                {
+                    if ((int)data.ID == 17)
+                    { descriptors.Remove(endpointKey); endpoints.Remove(endpointKey); return; }
+                    var address = Number(data, "fid_bEndpointAddress", "fid_UCX_Endpoint_Descriptor");
+                    var attributes = Number(data, "fid_bmAttributes", "fid_UCX_Endpoint_Descriptor");
+                    if (LivePollAttribution.InterruptIn(address, attributes))
+                    {
+                        if (descriptors.Count >= 4096) throw new InvalidOperationException("USB endpoint limit reached; reconnect LivePoll.");
+                        if ((int)data.ID == 16) endpoints.Remove(endpointKey);
+                        var descriptor = new Descriptor((byte)address!.Value);
+                        if (descriptors.TryGetValue(endpointKey, out var old) && old != descriptor) endpoints.Remove(endpointKey);
+                        descriptors[endpointKey] = descriptor;
+                    }
+                    else { descriptors.Remove(endpointKey); endpoints.Remove(endpointKey); }
+                    return;
+                }
+                // One completion event per URB; do not count start or payload variants.
+                if ((int)data.ID != 27 || !Verified(endpointKey, out _)) return;
+                var status = Number(data, "fid_IRP_NtStatus");
+                var urbStatus = Number(data, "fid_URB_Hdr_Status", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
+                var flags = Number(data, "fid_URB_TransferFlags", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
+                if (status is null || urbStatus is null || flags is null) { missingStatus++; return; }
+                if (status != 0 || urbStatus != 0) { failedTransfers++; return; }
+                if ((flags.Value & 1) == 0) return;
+                if (!endpoints.TryGetValue(endpointKey, out var endpoint))
+                {
+                    if (endpoints.Count >= 128) throw new InvalidOperationException("Controller sample limit reached; reconnect LivePoll.");
+                    endpoints[endpointKey] = endpoint = new Endpoint(++generation);
+                }
+                // Same monotonic QPC clock as Stopwatch, so wall-clock gaps remain visible.
+#pragma warning disable CS0618
+                var timestamp = data.TimeStampQPC * 1000.0 / Stopwatch.Frequency;
+#pragma warning restore CS0618
+                if (timestamp >= acceptAfter) endpoint.Window.Add(timestamp);
             }
         };
 
-        session.EnableProvider("Microsoft-Windows-USB-UCX", TraceEventLevel.Verbose, ulong.MaxValue);
-        try
-        {
-            session.EnableProvider("Microsoft-Windows-USB-USBHUB3", TraceEventLevel.Verbose, ulong.MaxValue);
-        }
-        catch { /* Without identification, no unverified USB devices are displayed. */ }
+        session.EnableProvider(Ucx, TraceEventLevel.Informational, Keywords);
+        session.EnableProvider(Hub, TraceEventLevel.Informational, 0xffffffffffffffff);
         var processing = Task.Run(() => source.Process());
-        var hid = new HashSet<(ushort, ushort)>();
-        var refreshHid = Stopwatch.StartNew();
-        var first = true;
+        var refresh = Stopwatch.StartNew();
+        var rundown = Stopwatch.StartNew();
+        bool first = true;
         try
         {
-            while (!processing.IsCompleted)
+            while (!processing.IsCompleted && !cancellation.IsCancellationRequested)
             {
-                if (first || refreshHid.ElapsedMilliseconds >= 1000)
+                if (first || refresh.ElapsedMilliseconds >= 1000)
                 {
-                    hid = ConnectedGamepads();
-                    refreshHid.Restart();
-                    first = false;
+                    var connected = LivePollDevices.Connected();
+                    lock (gate)
+                    {
+                        gamepads = connected;
+                        foreach (var key in endpoints.Keys.Where(k => !Verified(k, out _)).ToArray()) endpoints.Remove(key);
+                    }
+                    refresh.Restart();
                 }
-                List<ControllerReading> candidates = new();
+                if (first || rundown.ElapsedMilliseconds >= 5000)
+                {
+                    // Request metadata for devices already connected before capture began.
+                    session.CaptureState(Ucx, Keywords);
+                    session.CaptureState(Hub, ulong.MaxValue);
+                    rundown.Restart();
+                }
+                first = false;
+                session.Flush(); // Deliver buffers promptly; timestamps remain the event QPCs.
+                var currentLost = session.EventsLost; // Source.EventsLost is only a startup snapshot.
                 List<object> streams = new();
+                int ambiguous = 0, detected;
+                long failures, unknown;
                 lock (gate)
                 {
-                    foreach (var key in endpoints.Keys.ToArray())
+                    if (currentLost > lost)
                     {
-                        var e = endpoints[key];
-                        if (Stopwatch.GetElapsedTime(e.LastSeen).TotalMilliseconds > 1800)
-                        {
-                            endpoints.Remove(key);
-                            continue;
-                        }
-                        // Only include USB devices whose VID:PID matches a gamepad/joystick
-                        // HID collection currently enumerated by Windows. Never guess from Hz.
-                        if (!names.TryGetValue(key.Device, out var vp) || !hid.Contains(vp))
-                            continue;
-                        if (e.Times.Count < 4) continue;
-                        var sorted = e.Times.Order().ToArray();
-                        var cutoff = sorted[^1] - 1000;
-                        var intervals = new List<double>(sorted.Length);
-                        for (int i = 1; i < sorted.Length; ++i)
-                        {
-                            if (sorted[i - 1] < cutoff) continue;
-                            var delta = sorted[i] - sorted[i - 1];
-                            if (delta > 0) intervals.Add(delta);
-                        }
-                        if (intervals.Count < 3) continue;
-                        var mean = intervals.Average();
-                        var jitter = Math.Sqrt(intervals.Average(v => (v - mean) * (v - mean)));
-                        candidates.Add(new ControllerReading(key.Device, key.Pipe,
-                            $"Gamepad {vp.Vid:X4}:{vp.Pid:X4}",
-                            Math.Round(1000.0 / mean, 1),
-                            Math.Round(mean, 6), Math.Round(jitter, 6), intervals.Count));
+                        lost = currentLost;
+                        endpoints.Clear(); // Fresh warmup after incomplete capture, with sticky loss count.
+                        names.Clear(); descriptors.Clear(); configurations.Clear();
+                        first = true; // A lost delete/create event could make cached attribution unsafe.
+                        generation++;
+                        acceptAfter = Now;
                     }
-
-                    // A composite controller can expose multiple USB pipes. Like the original
-                    // benchmark, use its busiest candidate pipe, with hysteresis so similar
-                    // pipes do not cause the display to jump between them.
-                    var active = new HashSet<ulong>();
-                    foreach (var group in candidates.GroupBy(c => c.Device).OrderBy(g => g.Key))
+                    var now = Now;
+                    // Never pick the busiest pipe: multiple matching HID pipes are ambiguous.
+                    var groups = descriptors.Keys.Where(k => Verified(k, out _)).GroupBy(k => names[k.Device]);
+                    foreach (var group in groups)
                     {
-                        var best = group.OrderByDescending(c => c.Samples).ThenBy(c => c.Pipe).First();
-                        if (preferredPipes.TryGetValue(group.Key, out var previous))
-                        {
-                            var prior = group.FirstOrDefault(c => c.Pipe == previous);
-                            if (prior is not null && prior.Samples >= best.Samples * 0.8)
-                                best = prior;
-                        }
-                        preferredPipes[group.Key] = best.Pipe;
-                        active.Add(group.Key);
+                        var keys = group.ToArray();
+                        if (keys.Length != 1) { ambiguous++; continue; }
+                        var key = keys[0];
+                        if (!endpoints.TryGetValue(key, out var endpoint)) continue;
+                        var reading = endpoint.Window.Read(now);
                         streams.Add(new
                         {
-                            key = $"{best.Device:X}",
-                            endpointKey = $"{best.Device:X}-{best.Pipe:X}",
-                            label = best.Label,
-                            controller = true,
-                            hz = best.Hz,
-                            interval = best.Interval,
-                            jitter = best.Jitter,
-                            samples = best.Samples
+                            key = group.Key,
+                            endpointKey = $"{key.Device:X}-{key.Pipe:X}-{endpoint.Id}",
+                            label = "Gamepad " + group.Key.Split('\\')[1].Replace("VID_", "").Replace("&PID_", ":"),
+                            controller = true, verified = true,
+                            hz = reading.Hz, interval = reading.Mean, jitter = reading.Jitter,
+                            median = reading.Median, p95 = reading.P95, maxGap = reading.Max,
+                            ties = reading.Ties, samples = reading.Samples,
+                            ready = reading.Ready, coverageMs = reading.CoverageMs,
+                            lastReportAgeMs = reading.LastReportAgeMs, overflows = reading.Overflows
                         });
                     }
-                    foreach (var key in preferredPipes.Keys.Where(key => !active.Contains(key)).ToArray())
-                        preferredPipes.Remove(key);
+                    detected = gamepads.Select(g => g.Instance).Distinct().Count();
+                    failures = failedTransfers; unknown = missingStatus;
                 }
-                send(new { type = "live-poll-data", streams, gamepadsDetected = hid.Count });
+                send(new { type = "live-poll-data", streams, gamepadsDetected = detected,
+                    lostEvents = lost, failedTransfers = failures, missingStatus = unknown, ambiguous });
                 Thread.Sleep(100);
             }
-            processing.GetAwaiter().GetResult();
+            if (processing.IsCompleted) processing.GetAwaiter().GetResult();
         }
         finally
         {
-            // Closing the client stream or leaving the page stops the unique ETW session.
+            // Parent pipe closes on navigation, reconnect or app exit, even during silent capture.
             try { session.Stop(); } catch { }
             try { processing.Wait(TimeSpan.FromSeconds(2)); } catch { }
         }
     }
 
-    private static object? Field(TraceEvent data, string field)
-    {
-        try { return data.PayloadByName(field); }
-        catch { return null; }
-    }
-
-    private static ulong Number(TraceEvent data, string field)
+    private static object? Field(TraceEvent data, string field, string? structure = null)
     {
         try
         {
-            return Field(data, field) switch
+            if (structure is not null && data.PayloadByName(structure) is IDictionary<string, object> values)
+                return values.TryGetValue(field, out var value) ? value : null;
+            return data.PayloadByName(field);
+        }
+        catch { return null; }
+    }
+
+    private static ulong? Number(TraceEvent data, string field, string? structure = null)
+    {
+        try
+        {
+            return Field(data, field, structure) switch
             {
-                null => 0,
+                null => null,
                 IntPtr p => unchecked((ulong)p.ToInt64()),
                 UIntPtr p => p.ToUInt64(),
-                int n => unchecked((ulong)n),
+                int n => unchecked((uint)n),
                 long n => unchecked((ulong)n),
                 object v => Convert.ToUInt64(v)
             };
         }
-        catch { return 0; }
+        catch { return null; }
     }
-
-    // Only auto-identify a stream when its VID:PID matches a gamepad/joystick
-    // HID collection actually enumerated by Windows. Unidentified streams are excluded.
-    private static HashSet<(ushort, ushort)> ConnectedGamepads()
-    {
-        var result = new HashSet<(ushort, ushort)>();
-        var size = (uint)Marshal.SizeOf<RawDevice>();
-        uint count = 0;
-        if (GetRawInputDeviceList(null, ref count, size) == uint.MaxValue || count == 0 || count > 4096)
-            return result;
-        var devices = new RawDevice[count];
-        var returned = GetRawInputDeviceList(devices, ref count, size);
-        if (returned == uint.MaxValue) return result;
-        foreach (var d in devices.Take((int)returned))
-        {
-            if (d.Type != 2) continue;
-            var info = new RawInfo { Size = 32 };
-            uint bytes = 32;
-            if (GetRawInputDeviceInfo(d.Handle, 0x2000000b, ref info, ref bytes) == uint.MaxValue) continue;
-            if (info.Type == 2 && info.UsagePage == 1 && info.Usage is 4 or 5)
-                result.Add(((ushort)info.Vendor, (ushort)info.Product));
-        }
-        return result;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RawDevice
-    {
-        public IntPtr Handle;
-        public uint Type;
-    }
-
-    [StructLayout(LayoutKind.Explicit, Size = 32)]
-    private struct RawInfo
-    {
-        [FieldOffset(0)] public uint Size;
-        [FieldOffset(4)] public uint Type;
-        [FieldOffset(8)] public uint Vendor;
-        [FieldOffset(12)] public uint Product;
-        [FieldOffset(20)] public ushort UsagePage;
-        [FieldOffset(22)] public ushort Usage;
-    }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern uint GetRawInputDeviceList([Out] RawDevice[]? devices, ref uint count, uint size);
-
-    [DllImport("user32.dll", EntryPoint = "GetRawInputDeviceInfoW", SetLastError = true)]
-    private static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, ref RawInfo data, ref uint size);
 }
