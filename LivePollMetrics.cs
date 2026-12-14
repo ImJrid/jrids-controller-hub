@@ -19,7 +19,7 @@ internal sealed class LivePollWindow
         times.Add(time);
     }
 
-    public Reading Read(double now)
+    public Reading Read(double now, double? observedNow = null)
     {
         times.RemoveAll(t => t < now - WindowMs);
         var sorted = times.Where(t => t <= now).Order().ToArray();
@@ -35,7 +35,7 @@ internal sealed class LivePollWindow
         return new Reading(elapsed >= WindowMs, elapsed, sorted.Length * 1000 / Math.Max(1, elapsed),
             mean, intervals.Length == 0 ? 0 : Math.Sqrt(intervals.Average(v => (v - mean) * (v - mean))),
             median, Percentile(.95), intervals.LastOrDefault(), intervals.Count(v => v == 0),
-            sorted.Length, double.IsNaN(latest) ? 0 : Math.Max(0, now - latest), Overflows);
+            sorted.Length, double.IsNaN(latest) ? 0 : Math.Max(0, (observedNow ?? now) - latest), Overflows);
     }
 
     internal sealed record Reading(bool Ready, double CoverageMs, double Hz, double Mean,
@@ -63,20 +63,24 @@ internal static class LivePollAttribution
     {
         var result = new Dictionary<byte, int>();
         var ambiguous = new HashSet<byte>();
-        int iface = -1, alternate = -1, cls = -1;
+        int iface = -1, alternate = -1;
+        bool controllerInterface = false;
         for (int offset = 0; offset + 2 <= descriptor.Length;)
         {
             int length = descriptor[offset], type = descriptor[offset + 1];
             if (length < 2 || offset + length > descriptor.Length) return new();
             if (type == 4 && length >= 9)
             {
-                iface = descriptor[offset + 2]; alternate = descriptor[offset + 3]; cls = descriptor[offset + 5];
+                iface = descriptor[offset + 2]; alternate = descriptor[offset + 3];
+                // HID or the Xbox-compatible gamepad interface, excluding audio/accessory interfaces.
+                controllerInterface = descriptor[offset + 5] == 3 ||
+                    (descriptor[offset + 5] == 255 && descriptor[offset + 6] == 0x5d && descriptor[offset + 7] == 1);
             }
             if (type == 5 && length >= 7 && iface >= 0 &&
                 InterruptIn(descriptor[offset + 2], descriptor[offset + 3]))
             {
                 var address = descriptor[offset + 2];
-                if (alternate != 0 || cls != 3 || result.ContainsKey(address)) ambiguous.Add(address);
+                if (alternate != 0 || !controllerInterface || result.ContainsKey(address)) ambiguous.Add(address);
                 else result[address] = iface;
             }
             offset += length;

@@ -162,6 +162,29 @@ for (int frame = 0; frame < 120; frame++)
     if (reading.Ready) { readyFrames++; Check(Math.Abs(reading.Hz-8000)<1, "continuous 8K completion rate"); }
 }
 Check(readyFrames == 71, "100ms frames continue past five-second warmup without ending capture");
+Check(!LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14&IG_00\1"), "XInput virtual child must not end physical parent walk");
+Check(!LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14&MI_00\1"), "composite interface must not end parent walk");
+Check(LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14\1"), "physical USB parent accepted");
+byte[] xinput = [9,4,0,0,2,255,0x5d,1,0, 7,5,0x81,3,32,0,1, 7,5,1,3,32,0,7];
+Check(LivePollAttribution.Interfaces(xinput).GetValueOrDefault((byte)0x81,-1)==0, "XInput gamepad input mapped");
+xinput[7]=3;
+Check(LivePollAttribution.Interfaces(xinput).Count==0, "XInput audio/accessory interface rejected");
+xinput[6]=0; xinput[7]=0;
+Check(LivePollAttribution.Interfaces(xinput).Count==0, "generic vendor interface rejected");
+foreach (var pointerSize in new[] {4,8}) {
+    byte[] endpoint = [..new byte[3*pointerSize],7,5,0x81,3,32,0,1];
+    Check(LivePollNativeEvents.ReadInterruptInEndpoint(endpoint,pointerSize,0)==0x81,"native endpoint decoded");
+    Check(LivePollNativeEvents.ReadInterruptInEndpoint(endpoint[..^1],pointerSize,0) is null,"short endpoint rejected");
+    Check(LivePollNativeEvents.ReadInterruptInEndpoint(endpoint,pointerSize,1) is null,"unknown endpoint version rejected");
+    endpoint[3*pointerSize+2]=1;
+    Check(LivePollNativeEvents.ReadInterruptInEndpoint(endpoint,pointerSize,0) is null,"native OUT endpoint rejected");
+}
+var delayed = new LivePollWindow();
+for(int i=0;i<8000*6;i++) delayed.Add(i*.125);
+var buffered=delayed.Read(5500,6000);
+Check(Math.Abs(buffered.Hz-8000)<1,"fixed delivery allowance excludes future samples without depressing rate");
+Check(delayed.Read(6500,7000).Hz<7201,"fixed allowance still counts a controller pause");
+Check(delayed.Read(11500,12000).Hz==0,"fixed allowance cannot freeze stale rate");
 Console.WriteLine("Native event decoding, kernel paths and continuous 8K regression tests passed.");
 Console.WriteLine("LivePoll measurement and attribution tests passed.");
 
