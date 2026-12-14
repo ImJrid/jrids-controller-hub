@@ -242,7 +242,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.21</p>
+                  <p class="about-version" id="app-version">Version 1.0.22</p>
                 </div>
               </div>
               <div class="update-row">
@@ -382,7 +382,7 @@
               </div>
               <p class="poll-status" id="live-poll-status" role="status">Waiting for live USB capture.</p>
               <div class="live-poll-headline">
-                <span>Rolling USB completion rate · 5 seconds</span>
+                <span id="live-poll-window">USB completion rate</span>
                 <strong id="live-poll-hz">—</strong>
               </div>
               <div class="live-poll-chart">
@@ -403,7 +403,7 @@
               <p class="poll-hint" id="live-poll-timing"></p>
               <p class="poll-hint" id="live-poll-quality" role="status"></p>
               <p class="poll-hint"><strong>Administrator permission required.</strong> Allow the Windows prompt when you enter LivePoll. If you decline, click Reconnect and allow it. If capture still fails, close the hub, right-click Jrids Controller Hub and choose <strong>Run as administrator</strong>, then reopen LivePoll.</p>
-              <p class="poll-hint">Five-second warmup, then continuous five-second rolling windows targeting a refresh every 50 ms. Long intervals and pauses are retained, not filtered out. Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows delivers ETW events in batches; the displayed window ends 500 ms behind real time to allow delivery. Only gamepads with matching device-instance, HID/XInput-interface and interrupt-IN endpoint metadata are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them. When a controller has several verified inputs, choose an input to view its own rate; inputs are never combined.</p>
+              <p class="poll-hint">Readings appear as soon as verified, timed controller reports arrive, targeting a refresh every 50 ms. Early readings are marked settling while the measurement window grows to five seconds; there is no five-second startup countdown. Long intervals and pauses are retained, not filtered out. Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows delivers ETW events in batches; the displayed window ends 500 ms behind real time to allow delivery. Only gamepads with matching device-instance, HID/XInput-interface and interrupt-IN endpoint metadata are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them. When a controller has several verified inputs, choose an input to view its own rate; inputs are never combined.</p>
             </div>
           </section>
 
@@ -514,7 +514,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.21 <span>Latest</span></div>
+                <div class="changelog-version">1.0.22 <span>Latest</span></div>
+                <h2>LivePoll readings without a startup countdown</h2>
+                <p>LivePoll now shows numbers and the graph as soon as verified, timed controller reports arrive. Early readings are marked settling as the rolling window fills. The 50 ms refresh target, five-second measurement window and verified input matching remain in place.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.21</div>
                 <h2>Faster LivePoll updates</h2>
                 <p>LivePoll now targets 20 display updates per second with faster statistics processing and less temporary memory use. The five-second measurement window, delivery allowance and verified controller matching remain in place. This improves the display refresh; it does not change your controller's polling rate.</p>
               </article>

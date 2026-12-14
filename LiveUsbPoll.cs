@@ -210,7 +210,7 @@ internal static class LiveUsbPoll
                     if (currentLost > lost)
                     {
                         lost = currentLost;
-                        endpoints.Clear(); // Fresh warmup after incomplete capture, with sticky loss count.
+                        endpoints.Clear(); // Fresh samples after incomplete capture, with sticky loss count.
                         topology.Clear(); descriptors.Clear(); configurations.Clear(); inventory.Clear();
                         first = true; // A lost delete/create event could make cached attribution unsafe.
                         generation++;
@@ -253,7 +253,7 @@ internal static class LiveUsbPoll
                                 hz = reading.Hz, interval = reading.Mean, jitter = reading.Jitter,
                                 median = reading.Median, p95 = reading.P95, maxGap = reading.Max,
                                 ties = reading.Ties, samples = reading.Samples,
-                                ready = reading.Ready, coverageMs = reading.CoverageMs,
+                                available = reading.Available, ready = reading.Ready, coverageMs = reading.CoverageMs,
                                 lastReportAgeMs = reading.LastReportAgeMs, overflows = reading.Overflows
                             });
                         }
