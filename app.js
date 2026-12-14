@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.17";
+const APP_VERSION = "1.0.18";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -281,6 +281,8 @@ let livePollHistory = [];
 let livePollCount = 0, livePollSum = 0, livePollMin = Infinity, livePollMax = 0;
 let livePollStartTime = 0;
 let livePollOptionsSignature = "";
+let livePollInputSignature = "";
+let livePollInputChosen = false;
 let livePollLastTimestamp = null;
 const livePollEl = (id) => document.getElementById("live-poll-" + id);
 const livePollText = (id, text) => { livePollEl(id).textContent = text; };
@@ -303,6 +305,8 @@ function startLivePoll() {
   livePollEndpoint = "";
   livePollAvailable = [];
   livePollOptionsSignature = "";
+  livePollInputSignature = "";
+  livePollInputChosen = false;
   resetLivePollStats();
   renderLivePollDevices([]);
   livePollText("quality", "");
@@ -362,18 +366,29 @@ function livePollControllers(data) {
 
 function renderLivePollDevices(streams) {
   livePollAvailable = streams;
+  const controllers = [...new Map(streams.map(s => [s.key, s])).values()];
   const select = livePollEl("device");
-  livePollEl("device-picker").hidden = streams.length < 2;
-  livePollEl("detected").hidden = streams.length > 1;
-  const signature = JSON.stringify(streams.map(s => [s.key, s.label]));
+  livePollEl("device-picker").hidden = controllers.length < 2;
+  livePollEl("detected").hidden = controllers.length > 1;
+  const signature = JSON.stringify(controllers.map(s => [s.key, s.label]));
   if (signature !== livePollOptionsSignature) {
     livePollOptionsSignature = signature;
-    select.replaceChildren(...streams.map((s, i) => new Option(
-      (streams.length > 1 ? "Controller " + (i + 1) + " · " : "") + s.label, s.key)));
+    select.replaceChildren(...controllers.map((s, i) => new Option(
+      (controllers.length > 1 ? "Controller " + (i + 1) + " · " : "") + s.label, s.key)));
   }
   select.value = livePollChoice;
   const selected = streams.find(s => s.key === livePollChoice);
   livePollText("detected-name", selected ? selected.label : "Waiting for a wired controller");
+  const inputs = streams.filter(s => s.key === livePollChoice);
+  const input = livePollEl("input");
+  livePollEl("input-picker").hidden = inputs.length < 2;
+  const inputSignature = JSON.stringify(inputs.map(s => [s.endpointKey || s.key, s.inputLabel]));
+  if (inputSignature !== livePollInputSignature) {
+    livePollInputSignature = inputSignature;
+    input.replaceChildren(new Option("Choose a controller input", ""),
+      ...inputs.map((s, i) => new Option(s.inputLabel || "Input " + (i + 1), s.endpointKey || s.key)));
+  }
+  input.value = livePollEndpoint;
 }
 
 function applyLivePoll(data) {
@@ -398,20 +413,29 @@ function applyLivePoll(data) {
   const streams = livePollControllers(data);
   const next = streams.find(s => s.key === livePollChoice) || streams[0];
   const nextChoice = next?.key || "";
-  const nextEndpoint = next?.endpointKey || nextChoice;
+  const inputs = streams.filter(s => s.key === nextChoice);
+  const previous = nextChoice === livePollChoice
+    ? inputs.find(s => (s.endpointKey || s.key) === livePollEndpoint) : null;
+  const selectedInput = inputs.length === 1 ? inputs[0] : (livePollInputChosen ? previous : null);
+  if (!selectedInput || inputs.length < 2) livePollInputChosen = false;
+  const nextEndpoint = selectedInput ? (selectedInput.endpointKey || selectedInput.key) : "";
   if (nextChoice !== livePollChoice || nextEndpoint !== livePollEndpoint) {
     livePollChoice = nextChoice;
     livePollEndpoint = nextEndpoint;
     resetLivePollStats();
   }
   renderLivePollDevices(streams);
-  const stream = next;
+  const stream = selectedInput;
+  if (!stream && inputs.length > 1) {
+    livePollText("status", "This controller has multiple verified inputs. Choose a controller input above to see its live rate. Each input is measured separately.");
+    return;
+  }
   if (!stream) {
     if (data.gamepadsDetected > 0) livePollText("detected-name", data.gamepadsDetected === 1
       ? "Controller detected · checking USB timing"
       : `${data.gamepadsDetected} controllers detected · checking USB timing`);
     livePollText("status", data.ambiguous > 0
-      ? "Multiple controller input endpoints match. A rate cannot be safely attributed; no busiest-pipe fallback is used."
+      ? "Conflicting USB handles refer to the same controller input. Click Reconnect; if this persists, reconnect the controller over USB."
       : data.gamepadsDetected > 0
       ? "Gamepad detected. Waiting for a verified USB device, HID/XInput interface and interrupt-IN endpoint. Replug the controller over USB; unsupported or missing metadata cannot produce a verified reading."
       : "Connect a wired gamepad. Other USB devices are automatically ignored.");
@@ -422,6 +446,9 @@ function applyLivePoll(data) {
     livePollText("timing", "");
     livePollText("status", stream.overflows > 0
       ? "Capture sample buffer overflowed. Reading unavailable; close other tracing tools and click Reconnect."
+      : stream.samples === 0 ? (inputs.length > 1
+        ? "Waiting for reports on this controller input. You can choose another input above."
+        : "Waiting for reports on this controller input. Check the USB connection.")
       : `Warming up: ${Math.min(5, (stream.coverageMs || 0) / 1000).toFixed(1)} / 5.0 seconds • verified controller interrupt-IN endpoint`);
     livePollHistory.push({ t: performance.now(), hz: null });
     drawLivePollGraph();
@@ -456,10 +483,21 @@ livePollEl("device").addEventListener("change", event => {
   if (!selected) return;
   if (livePollChoice !== selected.key) {
     livePollChoice = selected.key;
-    livePollEndpoint = selected.endpointKey || selected.key;
+    livePollInputChosen = false;
+    const inputs = livePollAvailable.filter(s => s.key === selected.key);
+    livePollEndpoint = inputs.length === 1 ? (selected.endpointKey || selected.key) : "";
     resetLivePollStats();
     renderLivePollDevices(livePollAvailable);
   }
+});
+livePollEl("input").addEventListener("change", event => {
+  const selected = livePollAvailable.find(s => s.key === livePollChoice &&
+    (s.endpointKey || s.key) === event.target.value);
+  if (!selected) return;
+  livePollEndpoint = selected.endpointKey || selected.key;
+  livePollInputChosen = true;
+  resetLivePollStats();
+  renderLivePollDevices(livePollAvailable);
 });
 livePollEl("reconnect").addEventListener("click", startLivePoll);
 

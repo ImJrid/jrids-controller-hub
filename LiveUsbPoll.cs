@@ -197,29 +197,40 @@ internal static class LiveUsbPoll
                         acceptAfter = Now;
                     }
                     var now = Now;
-                    // Never pick the busiest pipe: multiple matching controller pipes are ambiguous.
+                    // Keep verified input endpoints separate; the UI must never sum or pick the busiest one.
                     var groups = descriptors.Keys.Where(k => Verified(k, out _)).GroupBy(k => topology.Resolve(k.Device, gamepads)!);
                     foreach (var group in groups)
                     {
                         var keys = group.ToArray();
-                        if (keys.Length != 1) { ambiguous++; continue; }
-                        var key = keys[0];
-                        if (!endpoints.TryGetValue(key, out var endpoint)) continue;
-                        // Fixed wall-clock lag allows ETW buffers to arrive without treating delivery latency
-                        // as missing controller reports. It never follows the last event, so stalls still decay.
-                        var reading = endpoint.Window.Read(now - 500, now);
-                        streams.Add(new
+                        // Duplicate handles for one USB address cannot be distinguished safely.
+                        if (keys.Select(k => descriptors[k].Address).Distinct().Count() != keys.Length)
+                        { ambiguous++; continue; }
+                        foreach (var key in keys.OrderBy(k => descriptors[k].Address))
                         {
-                            key = group.Key,
-                            endpointKey = $"{key.Device:X}-{key.Pipe:X}-{endpoint.Id}",
-                            label = "Gamepad " + group.Key.Split('\\')[1].Replace("VID_", "").Replace("&PID_", ":"),
-                            controller = true, verified = true,
-                            hz = reading.Hz, interval = reading.Mean, jitter = reading.Jitter,
-                            median = reading.Median, p95 = reading.P95, maxGap = reading.Max,
-                            ties = reading.Ties, samples = reading.Samples,
-                            ready = reading.Ready, coverageMs = reading.CoverageMs,
-                            lastReportAgeMs = reading.LastReportAgeMs, overflows = reading.Overflows
-                        });
+                            if (!endpoints.TryGetValue(key, out var endpoint))
+                            {
+                                if (endpoints.Count >= 128) throw new InvalidOperationException("Controller sample limit reached; reconnect LivePoll.");
+                                endpoints[key] = endpoint = new Endpoint(++generation, group.Key);
+                            }
+                            var address = descriptors[key].Address;
+                            var iface = configurations[group.Key][address];
+                            // Fixed wall-clock lag allows ETW buffers to arrive without treating delivery latency
+                            // as missing controller reports. It never follows the last event, so stalls still decay.
+                            var reading = endpoint.Window.Read(now - 500, now);
+                            streams.Add(new
+                            {
+                                key = group.Key,
+                                endpointKey = $"{key.Device:X}-{key.Pipe:X}-{endpoint.Id}",
+                                label = "Gamepad " + group.Key.Split('\\')[1].Replace("VID_", "").Replace("&PID_", ":"),
+                                inputLabel = $"Interface {iface} · Input 0x{address:X2}",
+                                controller = true, verified = true,
+                                hz = reading.Hz, interval = reading.Mean, jitter = reading.Jitter,
+                                median = reading.Median, p95 = reading.P95, maxGap = reading.Max,
+                                ties = reading.Ties, samples = reading.Samples,
+                                ready = reading.Ready, coverageMs = reading.CoverageMs,
+                                lastReportAgeMs = reading.LastReportAgeMs, overflows = reading.Overflows
+                            });
+                        }
                     }
                     detected = gamepads.Select(g => g.Instance).Distinct().Count();
                     failures = failedTransfers; unknown = missingStatus;
