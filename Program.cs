@@ -319,6 +319,8 @@ internal sealed class HubForm : Form
         var token = cancellation.Token;
         var pipeName = "JridsLivePoll-" + Guid.NewGuid().ToString("N");
         Process? child = null;
+        Task? localCapture = null;
+        bool captureError = false;
 
         void Send(object message)
         {
@@ -336,11 +338,11 @@ internal sealed class HubForm : Form
             if (UsbKernelPoll.IsAdministrator())
             {
                 expectedPid = Environment.ProcessId;
-                _ = Task.Run(() => LiveUsbPoll.Run(pipeName));
+                localCapture = Task.Run(() => LiveUsbPoll.Run(pipeName, token));
             }
             else
             {
-                Send(new { type = "live-poll-status", id = runId, message = "Allow the Windows admin prompt to start live USB tracing." });
+                Send(new { type = "live-poll-status", id = runId, message = "Administrator permission is required. Choose Yes in the Windows prompt to start LivePoll." });
                 child = Process.Start(new ProcessStartInfo
                 {
                     FileName = Environment.ProcessPath ?? Application.ExecutablePath,
@@ -371,27 +373,33 @@ internal sealed class HubForm : Form
                 var payload = JsonNode.Parse(line)?.AsObject();
                 if (payload is null) continue;
                 payload["id"] = runId;
+                if (payload["type"]?.GetValue<string>() == "live-poll-error") captureError = true;
                 Send(payload);
             }
-            if (!token.IsCancellationRequested)
-                Send(new { type = "live-poll-status", id = runId, message = "Capture ended. Use Reconnect or reopen LivePoll." });
+            if (!token.IsCancellationRequested && !captureError)
+                Send(new { type = "live-poll-status", id = runId, stopped = true, message = "Capture ended. Click Reconnect. If it fails again, close the hub and reopen it with Run as administrator." });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (OperationCanceledException)
         {
-            Send(new { type = "live-poll-error", id = runId, message = "LivePoll helper did not connect. Allow the admin prompt and try again." });
+            Send(new { type = "live-poll-error", id = runId, message = "LivePoll helper did not connect. Click Reconnect and allow the Windows prompt. If it still fails, close the hub, right-click Jrids Controller Hub and choose Run as administrator." });
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            Send(new { type = "live-poll-error", id = runId, message = "Admin prompt cancelled. Reconnect to retry." });
+            Send(new { type = "live-poll-error", id = runId, message = "Administrator permission was declined. LivePoll requires it. Click Reconnect and choose Yes, or close the hub and reopen it with Run as administrator." });
         }
         catch (Exception ex)
         {
-            Send(new { type = "live-poll-error", id = runId, message = ex.Message });
+            Send(new { type = "live-poll-error", id = runId, message = "LivePoll could not start: " + ex.Message + " Close the hub, right-click Jrids Controller Hub and choose Run as administrator, then retry." });
         }
         finally
         {
             if (ReferenceEquals(_livePollCancellation, cancellation)) _livePollCancellation = null;
+            cancellation.Cancel();
+            if (localCapture is not null)
+            {
+                try { await localCapture.WaitAsync(TimeSpan.FromSeconds(3)); } catch { }
+            }
             child?.Dispose();
             cancellation.Dispose();
         }
