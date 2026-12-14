@@ -10,6 +10,11 @@ internal sealed class LivePollTopology
 
     public void Clear() { controllers.Clear(); devices.Clear(); locations.Clear(); }
 
+    public void RetainDevices(ISet<ulong> present)
+    {
+        foreach (var device in devices.Keys.Where(d => !present.Contains(d)).ToArray()) devices.Remove(device);
+    }
+
     public void ObserveUcx(int eventId, Func<string, object?> read)
     {
         var controller = Number(read("fid_UcxController"));

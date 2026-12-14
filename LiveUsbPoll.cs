@@ -43,7 +43,7 @@ internal static class LiveUsbPoll
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
     }
 
-    private sealed record Descriptor(byte Address);
+    private sealed record Descriptor(byte Address, ulong Handle);
     private sealed class Endpoint(long id, string instance)
     {
         public long Id { get; } = id;
@@ -56,6 +56,8 @@ internal static class LiveUsbPoll
     {
         var gate = new object();
         var topology = new LivePollTopology();
+        var inventory = new LivePollRundown();
+        int retiredRegistrations = 0;
         var configurations = new Dictionary<string, Dictionary<byte, int>>();
         var descriptors = new Dictionary<(ulong Device, ulong Pipe), Descriptor>();
         var endpoints = new Dictionary<(ulong Device, ulong Pipe), Endpoint>();
@@ -87,6 +89,19 @@ internal static class LiveUsbPoll
             if (data.ProviderGuid != Ucx && data.ProviderGuid != Hub) return;
             lock (gate)
             {
+                if (data.ProviderGuid == Ucx && (int)data.ID == 1)
+                { inventory.Begin(); return; }
+                if (data.ProviderGuid == Ucx && (int)data.ID == 2)
+                {
+                    var snapshot = inventory.End();
+                    if (snapshot is not null)
+                    {
+                        foreach (var key in descriptors.Keys.Where(k => !snapshot.Pipes.Contains(k)).ToArray())
+                        { descriptors.Remove(key); endpoints.Remove(key); retiredRegistrations++; }
+                        topology.RetainDevices(snapshot.Devices);
+                    }
+                    return;
+                }
                 var device = Number(data, "fid_UsbDevice");
                 if (data.ProviderGuid == Hub)
                 {
@@ -108,6 +123,7 @@ internal static class LiveUsbPoll
                 if ((int)data.ID is 3 or 5 or 8 or 9 or 14 or 15)
                     topology.ObserveUcx((int)data.ID, field => Field(data, field));
                 if (device is null or 0) return;
+                if ((int)data.ID is 5 or 14) inventory.Device(device.Value);
                 var pipe = Number(data, "fid_PipeHandle");
                 if ((int)data.ID == 15) // UCX_DEVICE_DELETE
                 {
@@ -121,12 +137,13 @@ internal static class LiveUsbPoll
                 {
                     if ((int)data.ID == 17)
                     { descriptors.Remove(endpointKey); endpoints.Remove(endpointKey); return; }
+                    inventory.Pipe(device.Value, pipe.Value);
                     var address = LivePollNativeEvents.ReadInterruptInEndpoint(data.EventData(), data.PointerSize, data.Version);
                     if (address.HasValue)
                     {
                         if (descriptors.Count >= 4096) throw new InvalidOperationException("USB endpoint limit reached; reconnect LivePoll.");
                         if ((int)data.ID == 16) endpoints.Remove(endpointKey);
-                        var descriptor = new Descriptor((byte)address!.Value);
+                        var descriptor = new Descriptor(address.Value, Number(data, "fid_Endpoint") ?? 0);
                         if (descriptors.TryGetValue(endpointKey, out var old) && old != descriptor) endpoints.Remove(endpointKey);
                         descriptors[endpointKey] = descriptor;
                     }
@@ -184,6 +201,7 @@ internal static class LiveUsbPoll
                 var currentLost = session.EventsLost; // Source.EventsLost is only a startup snapshot.
                 List<object> streams = new();
                 int ambiguous = 0, detected;
+                List<string> conflicts = new();
                 long failures, unknown;
                 lock (gate)
                 {
@@ -191,7 +209,7 @@ internal static class LiveUsbPoll
                     {
                         lost = currentLost;
                         endpoints.Clear(); // Fresh warmup after incomplete capture, with sticky loss count.
-                        topology.Clear(); descriptors.Clear(); configurations.Clear();
+                        topology.Clear(); descriptors.Clear(); configurations.Clear(); inventory.Clear();
                         first = true; // A lost delete/create event could make cached attribution unsafe.
                         generation++;
                         acceptAfter = Now;
@@ -203,8 +221,14 @@ internal static class LiveUsbPoll
                     {
                         var keys = group.ToArray();
                         // Duplicate handles for one USB address cannot be distinguished safely.
-                        if (keys.Select(k => descriptors[k].Address).Distinct().Count() != keys.Length)
-                        { ambiguous++; continue; }
+                        var duplicates = keys.GroupBy(k => descriptors[k].Address).Where(g => g.Count() > 1).ToArray();
+                        if (duplicates.Length > 0)
+                        {
+                            ambiguous++;
+                            foreach (var duplicate in duplicates)
+                                conflicts.Add($"Input 0x{duplicate.Key:X2}: {duplicate.Count()} registrations, {duplicate.Select(k => k.Device).Distinct().Count()} device objects, {duplicate.Select(k => descriptors[k].Handle).Distinct().Count()} endpoint objects");
+                            continue;
+                        }
                         foreach (var key in keys.OrderBy(k => descriptors[k].Address))
                         {
                             if (!endpoints.TryGetValue(key, out var endpoint))
@@ -236,7 +260,8 @@ internal static class LiveUsbPoll
                     failures = failedTransfers; unknown = missingStatus;
                 }
                 send(new { type = "live-poll-data", streams, gamepadsDetected = detected,
-                    lostEvents = lost, failedTransfers = failures, missingStatus = unknown, ambiguous });
+                    lostEvents = lost, failedTransfers = failures, missingStatus = unknown, ambiguous,
+                    conflictDetails = string.Join("; ", conflicts), inventoryPasses = inventory.Completed, retiredRegistrations });
                 Thread.Sleep(100);
             }
             if (processing.IsCompleted) processing.GetAwaiter().GetResult();

@@ -158,3 +158,14 @@ frame([{...slowInput,hz:0,interval:0,samples:0,lastReportAgeMs:6000}, fastInput]
 assert.equal(el('hz').textContent, '0 Hz');
 assert.equal(el('input').value, 'multi-81');
 console.log('Multiple verified inputs, selection persistence, isolation and reconnect tests passed.');
+
+sandbox.startLivePoll();
+sandbox.applyLivePoll({type:'live-poll-data',id:'test-run',streams:[],gamepadsDetected:1,ambiguous:1,
+  conflictDetails:'Input 0x81: 2 registrations, 1 device objects, 2 endpoint objects',inventoryPasses:3});
+assert.equal(el('hz').textContent,'—');
+assert.match(el('status').textContent,/Input 0x81: 2 registrations/);
+assert.match(el('status').textContent,/Completed refreshes: 3/);
+frame([pad('recovered',8000)]);
+assert.match(el('hz').textContent,/8,?000 Hz/);
+assert.doesNotMatch(el('status').textContent,/duplicate registrations/);
+console.log('Duplicate registration diagnostics and recovery display tests passed.');

@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../../LivePollMetrics.cs" Link="LivePollMetrics.cs" />
     <Compile Include="../../LivePollTopology.cs" Link="LivePollTopology.cs" />
+    <Compile Include="../../LivePollRundown.cs" Link="LivePollRundown.cs" />
     <Compile Include="../../LivePollNativeEvents.cs" Link="LivePollNativeEvents.cs" />
     <Compile Include="../../LivePollDevices.cs" Link="LivePollDevices.cs" />
     <Compile Include="../../LiveUsbPoll.cs" Link="LiveUsbPoll.cs" />
