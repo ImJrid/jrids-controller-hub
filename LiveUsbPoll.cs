@@ -11,6 +11,7 @@ namespace JridsControllerHub;
 internal static class LiveUsbPoll
 {
     private const string PipePrefix = "JridsLivePoll-";
+    internal const int RefreshMs = 50;
     private static readonly Guid Ucx = TraceEventProviders.GetProviderGuidByName("Microsoft-Windows-USB-UCX");
     private static readonly Guid Hub = TraceEventProviders.GetProviderGuidByName("Microsoft-Windows-USB-USBHUB3");
     private const ulong Keywords = 0x8041; // Default + rundown + transfer summaries; no report payloads.
@@ -175,6 +176,7 @@ internal static class LiveUsbPoll
         var refresh = Stopwatch.StartNew();
         var rundown = Stopwatch.StartNew();
         bool first = true;
+        var nextUpdate = Now;
         try
         {
             while (!processing.IsCompleted && !cancellation.IsCancellationRequested)
@@ -262,7 +264,13 @@ internal static class LiveUsbPoll
                 send(new { type = "live-poll-data", streams, gamepadsDetected = detected,
                     lostEvents = lost, failedTransfers = failures, missingStatus = unknown, ambiguous,
                     conflictDetails = string.Join("; ", conflicts), inventoryPasses = inventory.Completed, retiredRegistrations });
-                Thread.Sleep(100);
+                // Keep a deadline across frames so timer rounding does not add
+                // drift every refresh. Skip missed deadlines instead of bursting.
+                nextUpdate += RefreshMs;
+                var completedAt = Now;
+                if (nextUpdate <= completedAt) nextUpdate = completedAt + RefreshMs;
+                var remaining = nextUpdate - completedAt;
+                if (remaining > 0) cancellation.WaitHandle.WaitOne((int)Math.Ceiling(remaining));
             }
             if (processing.IsCompleted) processing.GetAwaiter().GetResult();
         }
