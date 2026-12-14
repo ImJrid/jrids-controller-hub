@@ -6,6 +6,8 @@ internal sealed class LivePollWindow
     public const double WindowMs = 5000;
     private const int Capacity = 100000; // > 5 seconds at 8 kHz; never silently truncate.
     private readonly List<double> times = new();
+    private double[] intervals = [];
+    private bool needsSort;
     private double first = double.NaN;
     private double latest = double.NaN;
     public long Overflows { get; private set; }
@@ -16,26 +18,52 @@ internal sealed class LivePollWindow
         first = double.IsNaN(first) ? time : Math.Min(first, time);
         latest = double.IsNaN(latest) ? time : Math.Max(latest, time);
         if (times.Count >= Capacity) { Overflows++; return; }
+        if (times.Count > 0 && time < times[^1]) needsSort = true;
         times.Add(time);
     }
 
     public Reading Read(double now, double? observedNow = null)
     {
-        times.RemoveAll(t => t < now - WindowMs);
-        var sorted = times.Where(t => t <= now).Order().ToArray();
+        // ETW can deliver buffers out of timestamp order. Sort only when needed,
+        // then retain the same inclusive window without copying every timestamp.
+        if (needsSort) { times.Sort(); needsSort = false; }
+        int Bound(double value, bool inclusive)
+        {
+            int low = 0, high = times.Count;
+            while (low < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (times[mid] < value || (inclusive && times[mid] == value)) low = mid + 1;
+                else high = mid;
+            }
+            return low;
+        }
+        var expired = Bound(now - WindowMs, inclusive: false);
+        if (expired > 0) times.RemoveRange(0, expired);
+        var samples = Bound(now, inclusive: true);
         var elapsed = double.IsNaN(first) ? 0 : Math.Clamp(now - first, 0, WindowMs);
-        var intervals = sorted.Zip(sorted.Skip(1), (a, b) => b - a).Order().ToArray();
-        var mean = intervals.Length == 0 ? 0 : intervals.Average();
-        double Percentile(double p) => intervals.Length == 0 ? 0 :
-            intervals[(int)Math.Ceiling((intervals.Length - 1) * p)];
-        var median = intervals.Length == 0 ? 0 :
-            (intervals[(intervals.Length - 1) / 2] + intervals[intervals.Length / 2]) / 2;
+        var count = Math.Max(0, samples - 1);
+        if (intervals.Length < count) Array.Resize(ref intervals, Math.Max(count, intervals.Length * 2));
+        double sum = 0, variance = 0;
+        int ties = 0;
+        for (int i = 0; i < count; i++)
+        {
+            var interval = times[i + 1] - times[i];
+            intervals[i] = interval;
+            sum += interval;
+            if (interval == 0) ties++;
+        }
+        var mean = count == 0 ? 0 : sum / count;
+        for (int i = 0; i < count; i++) variance += (intervals[i] - mean) * (intervals[i] - mean);
+        Array.Sort(intervals, 0, count);
+        double Percentile(double p) => count == 0 ? 0 : intervals[(int)Math.Ceiling((count - 1) * p)];
+        var median = count == 0 ? 0 : (intervals[(count - 1) / 2] + intervals[count / 2]) / 2;
         // Count over wall-clock exposure: a stalled endpoint must not retain its last Hz.
         // No trimming of large gaps or zero-length intervals (ETW timestamp ties).
-        return new Reading(elapsed >= WindowMs, elapsed, sorted.Length * 1000 / Math.Max(1, elapsed),
-            mean, intervals.Length == 0 ? 0 : Math.Sqrt(intervals.Average(v => (v - mean) * (v - mean))),
-            median, Percentile(.95), intervals.LastOrDefault(), intervals.Count(v => v == 0),
-            sorted.Length, double.IsNaN(latest) ? 0 : Math.Max(0, (observedNow ?? now) - latest), Overflows);
+        return new Reading(elapsed >= WindowMs, elapsed, samples * 1000 / Math.Max(1, elapsed),
+            mean, count == 0 ? 0 : Math.Sqrt(variance / count),
+            median, Percentile(.95), count == 0 ? 0 : intervals[count - 1], ties,
+            samples, double.IsNaN(latest) ? 0 : Math.Max(0, (observedNow ?? now) - latest), Overflows);
     }
 
     internal sealed record Reading(bool Ready, double CoverageMs, double Hz, double Mean,

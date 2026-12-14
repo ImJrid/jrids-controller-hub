@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.20";
+const APP_VERSION = "1.0.21";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -284,6 +284,7 @@ let livePollOptionsSignature = "";
 let livePollInputSignature = "";
 let livePollInputChosen = false;
 let livePollLastTimestamp = null;
+let livePollAxisCeiling = null;
 const livePollEl = (id) => document.getElementById("live-poll-" + id);
 const livePollText = (id, text) => { livePollEl(id).textContent = text; };
 const formatLiveHz = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " Hz";
@@ -333,14 +334,17 @@ function drawLivePollGraph() {
   const ceiling = Math.ceil(highest / (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250)) *
     (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250);
   const axis = livePollEl("axis");
-  axis.replaceChildren();
-  for (let i = 0; i <= 4; i++) {
-    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    label.setAttribute("x", "54");
-    label.setAttribute("y", String(14 + 40 * i));
-    label.setAttribute("text-anchor", "end");
-    label.textContent = Math.round(ceiling * (1 - i / 4));
-    axis.append(label);
+  if (ceiling !== livePollAxisCeiling) {
+    livePollAxisCeiling = ceiling;
+    axis.replaceChildren();
+    for (let i = 0; i <= 4; i++) {
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("x", "54");
+      label.setAttribute("y", String(14 + 40 * i));
+      label.setAttribute("text-anchor", "end");
+      label.textContent = Math.round(ceiling * (1 - i / 4));
+      axis.append(label);
+    }
   }
   let path = "", pen = false;
   for (const p of livePollHistory) {
@@ -456,7 +460,7 @@ function applyLivePoll(data) {
   }
   livePollText("status", stream.lastReportAgeMs > 500
     ? "No recent controller completions. The five-second rate includes this pause; check the USB connection."
-    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 100 ms refresh • 500 ms delivery allowance");
+    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 50 ms refresh target • 500 ms delivery allowance");
   livePollText("timing", `Median ${Number(stream.median || 0).toFixed(4)} ms • P95 ${Number(stream.p95 || 0).toFixed(4)} ms • Longest interval ${Number(stream.maxGap || 0).toFixed(4)} ms • Current silence ${Number(stream.lastReportAgeMs || 0).toFixed(0)} ms • Timestamp ties ${stream.ties || 0}`);
   livePollText("hz", formatLiveHz(stream.hz));
   livePollText("interval", Number(stream.interval).toFixed(4) + " ms");

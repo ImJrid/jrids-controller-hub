@@ -37,6 +37,40 @@ Check(reordered.Read(5000).Median == 1, "ETW delivery order is not timestamp ord
 var bounded = new LivePollWindow();
 for (int i = 0; i < 100001; i++) bounded.Add(i / 100.0);
 Check(bounded.Read(5000).Overflows == 1, "overflow must be explicit");
+// Compare faster reads against a full-history reference while delivery is
+// reordered, buffered, tied or paused. Window boundaries stay inclusive.
+var fastWindow = new LivePollWindow();
+var history = new List<double>();
+var random = new Random(21);
+for (int frame = 0; frame < 280; frame++)
+{
+    var batch = new List<double>();
+    if (frame is < 160 or >= 170)
+        for (int i = 0; i < 400; i++) batch.Add(frame * 50 + (i == 200 ? 199 : i) * .125);
+    // Reverse some deliveries to exercise re-sorting after earlier reads.
+    if (random.Next(3) == 0) batch.Reverse();
+    foreach (var time in batch) { history.Add(time); fastWindow.Add(time); }
+    var now = (frame + 1) * 50.0 - 500;
+    var actual = fastWindow.Read(now, now + 500);
+    var expected = history.Where(t => t >= now - 5000 && t <= now).Order().ToArray();
+    var gapsInWindow = expected.Zip(expected.Skip(1), (a, b) => b - a).Order().ToArray();
+    var count = gapsInWindow.Length;
+    var mean = count == 0 ? 0 : gapsInWindow.Average();
+    var jitter = count == 0 ? 0 : Math.Sqrt(gapsInWindow.Average(v => (v - mean) * (v - mean)));
+    var median = count == 0 ? 0 : (gapsInWindow[(count - 1) / 2] + gapsInWindow[count / 2]) / 2;
+    var p95 = count == 0 ? 0 : gapsInWindow[(int)Math.Ceiling((count - 1) * .95)];
+    Check(actual.Samples == expected.Length, "50ms reads preserve buffered and boundary sample counts");
+    Check(actual.Ready == (now >= 5000), "50ms refresh retains full five-second warmup");
+    Check(Math.Abs(actual.Hz - expected.Length * 1000 / Math.Max(1, Math.Clamp(now, 0, 5000))) < 1e-8, "50ms rolling rate matches reference");
+    Check(Math.Abs(actual.Mean - mean) < 1e-8 && Math.Abs(actual.Jitter - jitter) < 1e-8, "optimized mean and jitter match reference with pauses");
+    Check(actual.Median == median && actual.P95 == p95 && actual.Max == gapsInWindow.LastOrDefault(), "optimized interval percentiles match reference");
+    Check(actual.Ties == gapsInWindow.Count(v => v == 0), "timestamp ties survive frequent reads");
+}
+fastWindow.Read(14000); // Warm reusable scratch storage before allocation check.
+var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+for (int i = 0; i < 100; i++) fastWindow.Read(14000);
+Check(GC.GetAllocatedBytesForCurrentThread() - allocatedBefore < 100000, "steady metric reads avoid full-window allocation per refresh");
+Console.WriteLine("50ms rolling metrics, reordered delivery, gap preservation and allocation regression tests passed.");
 Check(!LivePollAttribution.InterruptIn(null, 3), "unknown direction rejected");
 Check(!LivePollAttribution.InterruptIn(0x81, 2), "bulk rejected");
 Check(!LivePollAttribution.InterruptIn(1, 3), "OUT rejected");
@@ -272,13 +306,17 @@ if (args.Contains("--smoke"))
         var helper = process is null ? Task.Run(() => LiveUsbPoll.Run(pipeName, cts.Token)) : process.WaitForExitAsync();
         await server.WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(10));
         using var reader = new StreamReader(server);
-        for (int i = 0; i < 65; i++)
+        var captureDuration = System.Diagnostics.Stopwatch.StartNew();
+        int frames = 0;
+        do
         {
             var line = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
             Check(line is not null, "capture stays continuous beyond warmup");
             using var frame = JsonDocument.Parse(line!);
             Check(frame.RootElement.GetProperty("type").GetString() == "live-poll-data", line!);
-        }
+            frames++;
+        } while (captureDuration.Elapsed < TimeSpan.FromSeconds(7));
+        Check(frames >= 65, "capture continues with frequent updates for at least seven seconds");
         if (cancel) cts.Cancel();
         server.Dispose();
         await helper.WaitAsync(TimeSpan.FromSeconds(5));

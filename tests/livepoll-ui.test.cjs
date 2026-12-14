@@ -106,8 +106,13 @@ assert.equal(el('axis').children[0].textContent, 10000);
 frame([pad('8k', 8000)]);
 assert.equal(el('axis').children[0].textContent, 10000);
 assert.match(el('hz').textContent, /8,?000 Hz/);
+assert.match(el('status').textContent, /50 ms refresh target/);
+const unchangedAxisLabel = el('axis').children[0];
+frame([pad('8k', 7999)]);
+assert.equal(el('axis').children[0], unchangedAxisLabel, 'unchanged axis reuses its labels');
 frame([pad('8k', 14000)]);
 assert.equal(el('axis').children[0].textContent, 14000);
+assert.notEqual(el('axis').children[0], unchangedAxisLabel, 'expanded scale updates labels');
 console.log('8K graph baseline and automatic expansion tests passed.');
 
 // A controller may expose several independently verified inputs. Never sum them,
