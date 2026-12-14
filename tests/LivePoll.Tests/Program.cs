@@ -51,6 +51,49 @@ Check(id == @"USB\VID_1234&PID_5678\SERIAL1", "device instance parsing");
 var pads = new HashSet<LivePollDevices.Gamepad> { new(id, 2) };
 Check(!pads.Contains(new(id.Replace("SERIAL1", "SERIAL2"), 2)), "same VID/PID is not same device");
 Check(!pads.Contains(new(id, 3)), "other composite interface is not a gamepad");
+// Windows UCX event 5 deliberately has no fid_DeviceInterfacePath.
+// USBHUB3 uses an unrelated opaque handle for the same physical controller.
+var ucxController = new Dictionary<string, object?> {
+    ["fid_UcxController"] = 0x100UL, ["fid_PciBus"] = 0U, ["fid_PciDevice"] = 20U,
+    ["fid_PciFunction"] = 0U, ["fid_PciVendorId"] = 0x8086U
+};
+var ucxDevice = new Dictionary<string, object?> {
+    ["fid_UcxController"] = 0x100UL, ["fid_UsbDevice"] = 0x200UL,
+    ["PortPathDepth"] = 2U, ["PortPath"] = new uint[] { 3, 2, 0, 0, 0, 0 }
+};
+var hubDevice = new Dictionary<string, object?>(ucxController) {
+    ["fid_UsbDevice"] = 0x999UL, ["fid_PortPathDepth"] = 2U,
+    ["fid_PortPath"] = new int[] { 3, 2, 0, 0, 0, 0 }
+};
+foreach (bool hubFirst in new[] { true, false })
+{
+    var topology = new LivePollTopology();
+    if (hubFirst) topology.ObserveHub(id, hubDevice.GetValueOrDefault);
+    topology.ObserveUcx(5, ucxDevice.GetValueOrDefault);
+    Check(topology.Resolve(0x200, pads) is null, "cannot match until controller metadata arrives");
+    topology.ObserveUcx(3, ucxController.GetValueOrDefault);
+    if (!hubFirst) topology.ObserveHub(id, hubDevice.GetValueOrDefault);
+    Check(topology.Resolve(0x200, pads) == id, "device with no UCX interface path matches through topology");
+    Check(topology.Resolve(0x999, pads) is null, "HUB handle must not masquerade as a UCX device");
+    var otherId = id.Replace("SERIAL1", "SERIAL2");
+    var otherHub = new Dictionary<string, object?>(hubDevice) { ["fid_PortPath"] = new uint[] { 3, 4, 0, 0, 0, 0 } };
+    topology.ObserveHub(otherId, otherHub.GetValueOrDefault);
+    var twoPads = pads.Append(new LivePollDevices.Gamepad(otherId, 2)).ToHashSet();
+    Check(topology.Resolve(0x200, twoPads) == id, "same VID/PID on another port is not selected");
+    topology.ObserveHub(otherId, hubDevice.GetValueOrDefault);
+    Check(topology.Resolve(0x200, twoPads) is null, "ambiguous topology rejected");
+    Check(topology.Resolve(0x200, new HashSet<LivePollDevices.Gamepad>()) is null, "disconnected controller rejected");
+    topology.ObserveUcx(15, ucxDevice.GetValueOrDefault);
+    Check(topology.Resolve(0x200, pads) is null, "device delete invalidates topology");
+    topology.ObserveUcx(14, ucxDevice.GetValueOrDefault);
+    Check(topology.Resolve(0x200, pads) == id, "device create restores match");
+    topology.Clear();
+    Check(topology.Resolve(0x200, pads) is null, "ETW loss invalidates topology");
+}
+Check(LivePollTopology.PortPath(2U, new uint[] { 3, 0, 0, 0, 0, 0 }) is null, "incomplete topology rejected");
+var noPci = new Dictionary<string, object?>(ucxController) { ["fid_PciVendorId"] = 0U };
+Check(LivePollTopology.ControllerAddress(noPci.GetValueOrDefault) is null, "zero PCI metadata cannot create a false match");
+Console.WriteLine("UCX/USBHUB3 device-detection regression tests passed.");
 Console.WriteLine("LivePoll measurement and attribution tests passed.");
 
 if (args.Contains("--smoke"))
