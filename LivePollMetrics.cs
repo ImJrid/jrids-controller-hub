@@ -47,7 +47,9 @@ internal static class LivePollAttribution
 {
     public static string InstanceFromPath(string path)
     {
-        var parts = path.Replace("\\\\?\\", "").Split('#');
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\??\", StringComparison.Ordinal))
+            path = path[4..];
+        var parts = path.Split('#');
         return parts.Length >= 3 ? string.Join("\\", parts.Take(3)).ToUpperInvariant() : "";
     }
 
