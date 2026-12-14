@@ -60,7 +60,12 @@ internal sealed class LivePollWindow
         var median = count == 0 ? 0 : (intervals[(count - 1) / 2] + intervals[count / 2]) / 2;
         // Count over wall-clock exposure: a stalled endpoint must not retain its last Hz.
         // No trimming of large gaps or zero-length intervals (ETW timestamp ties).
-        return new Reading(elapsed >= WindowMs, elapsed, samples * 1000 / Math.Max(1, elapsed),
+        // The first observed report anchors the growing window; only subsequent
+        // arrivals occurred during that exposure. Do not invent a 1 ms minimum
+        // or count that anchor twice when showing the first short estimate.
+        var measuredSamples = elapsed < WindowMs ? Math.Max(0, samples - 1) : samples;
+        var hz = elapsed > 0 ? measuredSamples * 1000 / elapsed : 0;
+        return new Reading(elapsed >= WindowMs, elapsed, hz,
             mean, count == 0 ? 0 : Math.Sqrt(variance / count),
             median, Percentile(.95), count == 0 ? 0 : intervals[count - 1], ties,
             samples, double.IsNaN(latest) ? 0 : Math.Max(0, (observedNow ?? now) - latest), Overflows);
@@ -68,7 +73,12 @@ internal sealed class LivePollWindow
 
     internal sealed record Reading(bool Ready, double CoverageMs, double Hz, double Mean,
         double Jitter, double Median, double P95, double Max, int Ties, int Samples,
-        double LastReportAgeMs, long Overflows);
+        double LastReportAgeMs, long Overflows)
+    {
+        // Ready means the full rolling window is populated. Earlier estimates
+        // can be displayed once a nonzero report interval has been observed.
+        public bool Available => Ready || (Samples >= 2 && CoverageMs > 0 && Mean > 0);
+    }
 }
 
 internal static class LivePollAttribution

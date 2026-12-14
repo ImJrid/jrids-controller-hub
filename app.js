@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.21";
+const APP_VERSION = "1.0.22";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -291,6 +291,7 @@ const formatLiveHz = (v) => Number(v).toLocaleString(undefined, { maximumFractio
 
 function resetLivePollStats() {
   livePollHistory = [];
+  livePollText("window", "USB completion rate");
   livePollText("timing", "");
   livePollCount = 0; livePollSum = 0; livePollMin = Infinity; livePollMax = 0;
   livePollStartTime = performance.now();
@@ -410,7 +411,7 @@ function applyLivePoll(data) {
   }
   if (data.type !== "live-poll-data") return;
   const warnings = [];
-  if (data.lostEvents > 0) warnings.push(`${data.lostEvents} ETW events lost this capture; affected samples were discarded and warmup restarted`);
+  if (data.lostEvents > 0) warnings.push(`${data.lostEvents} ETW events lost this capture; affected samples were discarded and collection restarted`);
   if (data.failedTransfers > 0) warnings.push(`${data.failedTransfers} failed controller transfers`);
   if (data.missingStatus > 0) warnings.push(`${data.missingStatus} completions excluded because status/direction was unavailable`);
   livePollText("quality", warnings.length ? warnings.join(" • ") : "No ETW event loss reported. Hardware accuracy has not been independently verified.");
@@ -445,22 +446,27 @@ function applyLivePoll(data) {
       : "Connect a wired gamepad. Other USB devices are automatically ignored.");
     return;
   }
-  if (!stream.ready || stream.overflows > 0) {
+  const hasReading = stream.ready || (stream.available === true && stream.samples >= 2 &&
+    stream.coverageMs > 0 && stream.interval > 0);
+  if (!hasReading || stream.overflows > 0) {
     for (const id of ["hz", "avg", "range", "interval", "jitter", "samples"]) livePollText(id, "—");
     livePollText("timing", "");
+    livePollText("window", "USB completion rate");
     livePollText("status", stream.overflows > 0
       ? "Capture sample buffer overflowed. Reading unavailable; close other tracing tools and click Reconnect."
-      : stream.samples === 0 ? (inputs.length > 1
+      : inputs.length > 1
         ? "Waiting for reports on this controller input. You can choose another input above."
-        : "Waiting for reports on this controller input. Check the USB connection.")
-      : `Warming up: ${Math.min(5, (stream.coverageMs || 0) / 1000).toFixed(1)} / 5.0 seconds • verified controller interrupt-IN endpoint`);
+        : "Waiting for the first timed controller reports. Readings will appear as soon as they arrive.");
     livePollHistory.push({ t: performance.now(), hz: null });
     drawLivePollGraph();
     return;
   }
+  livePollText("window", stream.ready ? "Rolling USB completion rate · 5 seconds" : "USB completion rate · settling");
   livePollText("status", stream.lastReportAgeMs > 500
-    ? "No recent controller completions. The five-second rate includes this pause; check the USB connection."
-    : "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 50 ms refresh target • 500 ms delivery allowance");
+    ? "No recent controller completions. The measured rate includes this pause; check the USB connection."
+    : stream.ready
+    ? "Verified controller interrupt-IN endpoint • rolling five-second completion rate • 50 ms refresh target • 500 ms delivery allowance"
+    : "Live reading · settling as more reports arrive • verified controller interrupt-IN endpoint • 50 ms refresh target");
   livePollText("timing", `Median ${Number(stream.median || 0).toFixed(4)} ms • P95 ${Number(stream.p95 || 0).toFixed(4)} ms • Longest interval ${Number(stream.maxGap || 0).toFixed(4)} ms • Current silence ${Number(stream.lastReportAgeMs || 0).toFixed(0)} ms • Timestamp ties ${stream.ties || 0}`);
   livePollText("hz", formatLiveHz(stream.hz));
   livePollText("interval", Number(stream.interval).toFixed(4) + " ms");

@@ -21,7 +21,23 @@ foreach (var hz in new[] { 125, 250, 1000, 8000 })
 }
 var warm = new LivePollWindow();
 warm.Add(10); warm.Add(11);
-Check(!warm.Read(4999).Ready, "full warmup required");
+Check(!warm.Read(4999).Ready && warm.Read(4999).Available, "short window is available before it is full");
+var immediate = new LivePollWindow();
+Check(!immediate.Read(0).Available, "no estimate before reports arrive");
+immediate.Add(0);
+Check(!immediate.Read(0).Available && !immediate.Read(1).Available, "one report cannot establish an interval");
+immediate.Add(.125);
+var firstReading = immediate.Read(.125);
+Check(firstReading.Available && !firstReading.Ready && firstReading.Hz == 8000,
+    "first timed 8K reports display without a five-second wait or 1ms denominator clamp");
+Check(immediate.Read(250).Available && immediate.Read(250).Hz == 4, "early estimate includes silence instead of freezing its last rate");
+Check(immediate.Read(6000).Available && immediate.Read(6000).Hz == 0, "full-window silence remains visible as zero");
+var onlyTies = new LivePollWindow();
+onlyTies.Add(0); onlyTies.Add(0);
+Check(!onlyTies.Read(1).Available, "timestamp ties alone cannot establish an early timing estimate");
+var notDelivered = new LivePollWindow();
+notDelivered.Add(100); notDelivered.Add(100.125);
+Check(!notDelivered.Read(99).Available, "delivery allowance still excludes future reports");
 var even = new LivePollWindow();
 even.Add(0); even.Add(1); even.Add(4);
 Check(even.Read(5000).Median == 2, "even-count median averages the middle intervals");
@@ -60,8 +76,12 @@ for (int frame = 0; frame < 280; frame++)
     var median = count == 0 ? 0 : (gapsInWindow[(count - 1) / 2] + gapsInWindow[count / 2]) / 2;
     var p95 = count == 0 ? 0 : gapsInWindow[(int)Math.Ceiling((count - 1) * .95)];
     Check(actual.Samples == expected.Length, "50ms reads preserve buffered and boundary sample counts");
-    Check(actual.Ready == (now >= 5000), "50ms refresh retains full five-second warmup");
-    Check(Math.Abs(actual.Hz - expected.Length * 1000 / Math.Max(1, Math.Clamp(now, 0, 5000))) < 1e-8, "50ms rolling rate matches reference");
+    Check(actual.Ready == (now >= 5000), "full-window flag tracks coverage without gating early estimates");
+    var exposure = Math.Clamp(now, 0, 5000);
+    var measured = exposure < 5000 ? Math.Max(0, expected.Length - 1) : expected.Length;
+    var expectedRate = exposure > 0 ? measured * 1000 / exposure : 0;
+    Check(Math.Abs(actual.Hz - expectedRate) < 1e-8, "50ms growing and rolling rate matches reference");
+    Check(actual.Available == (actual.Ready || (expected.Length >= 2 && exposure > 0 && mean > 0)), "early reading availability matches timed report evidence");
     Check(Math.Abs(actual.Mean - mean) < 1e-8 && Math.Abs(actual.Jitter - jitter) < 1e-8, "optimized mean and jitter match reference with pauses");
     Check(actual.Median == median && actual.P95 == p95 && actual.Max == gapsInWindow.LastOrDefault(), "optimized interval percentiles match reference");
     Check(actual.Ties == gapsInWindow.Count(v => v == 0), "timestamp ties survive frequent reads");
@@ -261,7 +281,7 @@ for (int frame = 0; frame < 120; frame++)
     var reading = continuous.Read((frame + 1) * 100);
     if (reading.Ready) { readyFrames++; Check(Math.Abs(reading.Hz-8000)<1, "continuous 8K completion rate"); }
 }
-Check(readyFrames == 71, "100ms frames continue past five-second warmup without ending capture");
+Check(readyFrames == 71, "100ms frames continue after the five-second window fills without ending capture");
 Check(!LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14&IG_00\1"), "XInput virtual child must not end physical parent walk");
 Check(!LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14&MI_00\1"), "composite interface must not end parent walk");
 Check(LivePollDevices.IsPhysicalUsbDevice(@"USB\VID_1209&PID_4B14\1"), "physical USB parent accepted");
@@ -311,7 +331,7 @@ if (args.Contains("--smoke"))
         do
         {
             var line = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            Check(line is not null, "capture stays continuous beyond warmup");
+            Check(line is not null, "capture stays continuous as the five-second window fills");
             using var frame = JsonDocument.Parse(line!);
             Check(frame.RootElement.GetProperty("type").GetString() == "live-poll-data", line!);
             frames++;
