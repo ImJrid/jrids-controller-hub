@@ -39,7 +39,10 @@ internal static class LivePollNativeEvents
         try
         {
             using var reader = new BinaryReader(new MemoryStream(bytes), Encoding.Unicode);
-            reader.BaseStream.Position = 2 * pointerSize + 4;
+            reader.BaseStream.Position = pointerSize; // Skip fid_HubDevice, not the device identity.
+            ulong device = pointerSize == 8 ? reader.ReadUInt64() : reader.ReadUInt32();
+            if (device == 0) return null;
+            reader.ReadUInt32(); // Port number.
             string ReadString()
             {
                 var chars = new List<char>();
@@ -64,6 +67,7 @@ internal static class LivePollNativeEvents
             var depth = reader.ReadUInt32();
             var ports = Enumerable.Range(0, 6).Select(_ => reader.ReadUInt32()).ToArray();
             var topology = new Dictionary<string, object?> {
+                ["fid_UsbDevice"] = device,
                 ["fid_PortPathDepth"] = depth, ["fid_PortPath"] = ports,
                 ["fid_PciBus"] = reader.ReadUInt32(), ["fid_PciDevice"] = reader.ReadUInt32(),
                 ["fid_PciFunction"] = reader.ReadUInt32(), ["fid_PciVendorId"] = reader.ReadUInt32()

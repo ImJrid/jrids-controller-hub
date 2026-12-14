@@ -1,18 +1,20 @@
 namespace JridsControllerHub;
 
-// UCX device events contain controller/port topology, NOT a device interface path.
-// Join that topology to USBHUB3's path; never equate handles from different providers.
+// USBHUB3 device information supplies the UCX USB-device handle and the instance
+// path. Require that exact identity AND matching topology; location alone can
+// conflate separate device objects. The hub handle is never used as device identity.
 internal sealed class LivePollTopology
 {
     private readonly Dictionary<ulong, string> controllers = new();
     private readonly Dictionary<ulong, (ulong Controller, string Ports)> devices = new();
-    private readonly Dictionary<string, string> locations = new();
+    private readonly Dictionary<string, (ulong Device, string Location)> locations = new();
 
     public void Clear() { controllers.Clear(); devices.Clear(); locations.Clear(); }
 
     public void RetainDevices(ISet<ulong> present)
     {
         foreach (var device in devices.Keys.Where(d => !present.Contains(d)).ToArray()) devices.Remove(device);
+        foreach (var instance in locations.Keys.Where(i => !present.Contains(locations[i].Device)).ToArray()) locations.Remove(instance);
     }
 
     public void ObserveUcx(int eventId, Func<string, object?> read)
@@ -31,7 +33,11 @@ internal sealed class LivePollTopology
             if (ports is not null) devices[device.Value] = (controller.Value, ports);
             else devices.Remove(device.Value);
         }
-        if (eventId == 15 && device.HasValue) devices.Remove(device.Value);
+        if (eventId == 15 && device.HasValue)
+        {
+            devices.Remove(device.Value);
+            foreach (var instance in locations.Keys.Where(i => locations[i].Device == device.Value).ToArray()) locations.Remove(instance);
+        }
         CheckCapacity();
     }
 
@@ -39,7 +45,9 @@ internal sealed class LivePollTopology
     {
         var controller = ControllerAddress(read);
         var ports = PortPath(read("fid_PortPathDepth"), read("fid_PortPath"));
-        if (controller is not null && ports is not null) locations[instance] = controller + "/" + ports;
+        var device = Number(read("fid_UsbDevice"));
+        if (controller is not null && ports is not null && device is > 0)
+            locations[instance] = (device.Value, controller + "/" + ports);
         else locations.Remove(instance);
         CheckCapacity();
     }
@@ -49,13 +57,13 @@ internal sealed class LivePollTopology
         if (!devices.TryGetValue(device, out var entry) || !controllers.TryGetValue(entry.Controller, out var controller)) return null;
         var location = controller + "/" + entry.Ports;
         string? match = null;
-        foreach (var gamepad in connected)
+        foreach (var pair in locations)
         {
-            if (locations.GetValueOrDefault(gamepad.Instance) != location) continue;
-            if (match is not null && match != gamepad.Instance) return null;
-            match = gamepad.Instance;
+            if (pair.Value.Device != device) continue;
+            if (pair.Value.Location != location || (match is not null && match != pair.Key)) return null;
+            match = pair.Key;
         }
-        return match;
+        return match is not null && connected.Any(g => g.Instance == match) ? match : null;
     }
 
     private void CheckCapacity()
