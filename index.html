@@ -242,7 +242,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.17</p>
+                  <p class="about-version" id="app-version">Version 1.0.18</p>
                 </div>
               </div>
               <div class="update-row">
@@ -375,6 +375,9 @@
                 <label id="live-poll-device-picker" hidden>Controller
                   <select id="live-poll-device" aria-label="Choose connected controller"></select>
                 </label>
+                <label id="live-poll-input-picker" hidden>Controller input
+                  <select id="live-poll-input" aria-label="Choose verified controller input"></select>
+                </label>
                 <button class="launch-btn alt" id="live-poll-reconnect" type="button">Reconnect</button>
               </div>
               <p class="poll-status" id="live-poll-status" role="status">Waiting for live USB capture.</p>
@@ -400,7 +403,7 @@
               <p class="poll-hint" id="live-poll-timing"></p>
               <p class="poll-hint" id="live-poll-quality" role="status"></p>
               <p class="poll-hint"><strong>Administrator permission required.</strong> Allow the Windows prompt when you enter LivePoll. If you decline, click Reconnect and allow it. If capture still fails, close the hub, right-click Jrids Controller Hub and choose <strong>Run as administrator</strong>, then reopen LivePoll.</p>
-              <p class="poll-hint">Five-second warmup, then continuous five-second rolling windows refreshed every 100 ms. Long intervals and pauses are retained, not filtered out. Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows delivers ETW events in batches; the displayed window ends 500 ms behind real time to allow delivery. Only gamepads with matching device-instance, HID/XInput-interface and interrupt-IN endpoint metadata are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them.</p>
+              <p class="poll-hint">Five-second warmup, then continuous five-second rolling windows refreshed every 100 ms. Long intervals and pauses are retained, not filtered out. Starts on entry; stops when you leave. Wired USB only. ETW transfer completion timing is not button latency or the USB bus schedule. Windows delivers ETW events in batches; the displayed window ends 500 ms behind real time to allow delivery. Only gamepads with matching device-instance, HID/XInput-interface and interrupt-IN endpoint metadata are shown; the controller is selected automatically. If multiple controllers are detected, you can switch between them. When a controller has several verified inputs, choose an input to view its own rate; inputs are never combined.</p>
             </div>
           </section>
 
@@ -511,7 +514,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.17 <span>Latest</span></div>
+                <div class="changelog-version">1.0.18 <span>Latest</span></div>
+                <h2>LivePoll multiple controller inputs</h2>
+                <p>Controllers with several verified USB inputs can now show each input separately. Choose a controller input to see its continuous rate. Single-input controllers remain automatic, and switching inputs starts a separate graph.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.17</div>
                 <h2>Live USB readings and 8K graph</h2>
                 <p>Corrected Windows USB metadata and completion decoding that could leave LivePoll blank. Continuous five-second readings refresh every 100 ms. The graph starts at 10,000 Hz for 8K controllers and expands automatically. Verified live capture on a connected 8K controller; exact bus timing is not independently validated.</p>
               </article>
