@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.15";
+const APP_VERSION = "1.0.16";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -407,6 +407,9 @@ function applyLivePoll(data) {
   renderLivePollDevices(streams);
   const stream = next;
   if (!stream) {
+    if (data.gamepadsDetected > 0) livePollText("detected-name", data.gamepadsDetected === 1
+      ? "Controller detected · checking USB timing"
+      : `${data.gamepadsDetected} controllers detected · checking USB timing`);
     livePollText("status", data.ambiguous > 0
       ? "Multiple controller input endpoints match. A rate cannot be safely attributed; no busiest-pipe fallback is used."
       : data.gamepadsDetected > 0

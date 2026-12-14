@@ -44,9 +44,10 @@ internal static class LiveUsbPoll
     }
 
     private sealed record Descriptor(byte Address);
-    private sealed class Endpoint(long id)
+    private sealed class Endpoint(long id, string instance)
     {
         public long Id { get; } = id;
+        public string Instance { get; } = instance;
         public LivePollWindow Window { get; } = new();
     }
     private static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
@@ -54,7 +55,7 @@ internal static class LiveUsbPoll
     private static void Capture(Action<object> send, CancellationToken cancellation)
     {
         var gate = new object();
-        var names = new Dictionary<ulong, string>();
+        var topology = new LivePollTopology();
         var configurations = new Dictionary<string, Dictionary<byte, int>>();
         var descriptors = new Dictionary<(ulong Device, ulong Pipe), Descriptor>();
         var endpoints = new Dictionary<(ulong Device, ulong Pipe), Endpoint>();
@@ -72,7 +73,8 @@ internal static class LiveUsbPoll
         bool Verified((ulong Device, ulong Pipe) key, out string instance)
         {
             instance = "";
-            if (!names.TryGetValue(key.Device, out var id) || !descriptors.TryGetValue(key, out var descriptor) ||
+            var id = topology.Resolve(key.Device, gamepads);
+            if (id is null || !descriptors.TryGetValue(key, out var descriptor) ||
                 !configurations.TryGetValue(id, out var interfaces) ||
                 !interfaces.TryGetValue(descriptor.Address, out var iface) ||
                 !gamepads.Contains(new LivePollDevices.Gamepad(id, iface))) return false;
@@ -92,34 +94,26 @@ internal static class LiveUsbPoll
                     var instance = LivePollAttribution.InstanceFromPath(path);
                     if (instance.StartsWith(@"USB\VID_"))
                     {
-                        // UCX and USBHUB3 handles are not assumed to share a namespace.
-                        if (data.ProviderGuid == Ucx && device is > 0)
-                        {
-                            if (names.Count >= 4096) throw new InvalidOperationException("USB device metadata limit reached; reconnect LivePoll.");
-                            if (names.TryGetValue(device.Value, out var oldInstance) && oldInstance != instance)
-                            {
-                                foreach (var key in descriptors.Keys.Where(k => k.Device == device.Value).ToArray())
-                                { descriptors.Remove(key); endpoints.Remove(key); }
-                            }
-                            names[device.Value] = instance;
-                        }
                         if (data.ProviderGuid == Hub && Field(data, "fid_ConfigurationDescriptor") is byte[] config)
                         {
                             if (configurations.Count >= 4096) throw new InvalidOperationException("USB configuration limit reached; reconnect LivePoll.");
+                            topology.ObserveHub(instance, field => Field(data, field));
                             var mapping = LivePollAttribution.Interfaces(config);
                             if (configurations.TryGetValue(instance, out var priorMapping) &&
                                 !priorMapping.OrderBy(p => p.Key).SequenceEqual(mapping.OrderBy(p => p.Key)))
-                                foreach (var key in endpoints.Keys.Where(k => names.GetValueOrDefault(k.Device) == instance).ToArray())
+                                foreach (var key in endpoints.Keys.Where(k => topology.Resolve(k.Device, gamepads) == instance).ToArray())
                                     endpoints.Remove(key);
                             configurations[instance] = mapping;
                         }
                     }
                 }
-                if (data.ProviderGuid != Ucx || device is null or 0) return;
+                if (data.ProviderGuid != Ucx) return;
+                if ((int)data.ID is 3 or 5 or 8 or 9 or 14 or 15)
+                    topology.ObserveUcx((int)data.ID, field => Field(data, field));
+                if (device is null or 0) return;
                 var pipe = Number(data, "fid_PipeHandle");
                 if ((int)data.ID == 15) // UCX_DEVICE_DELETE
                 {
-                    names.Remove(device.Value);
                     foreach (var key in descriptors.Keys.Where(k => k.Device == device.Value).ToArray())
                     { descriptors.Remove(key); endpoints.Remove(key); }
                     return;
@@ -144,17 +138,17 @@ internal static class LiveUsbPoll
                     return;
                 }
                 // One completion event per URB; do not count start or payload variants.
-                if ((int)data.ID != 27 || !Verified(endpointKey, out _)) return;
+                if ((int)data.ID != 27 || !Verified(endpointKey, out var matchedInstance)) return;
                 var status = Number(data, "fid_IRP_NtStatus");
                 var urbStatus = Number(data, "fid_URB_Hdr_Status", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
                 var flags = Number(data, "fid_URB_TransferFlags", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
                 if (status is null || urbStatus is null || flags is null) { missingStatus++; return; }
                 if (status != 0 || urbStatus != 0) { failedTransfers++; return; }
                 if ((flags.Value & 1) == 0) return;
-                if (!endpoints.TryGetValue(endpointKey, out var endpoint))
+                if (!endpoints.TryGetValue(endpointKey, out var endpoint) || endpoint.Instance != matchedInstance)
                 {
                     if (endpoints.Count >= 128) throw new InvalidOperationException("Controller sample limit reached; reconnect LivePoll.");
-                    endpoints[endpointKey] = endpoint = new Endpoint(++generation);
+                    endpoints[endpointKey] = endpoint = new Endpoint(++generation, matchedInstance);
                 }
                 // Same monotonic QPC clock as Stopwatch, so wall-clock gaps remain visible.
 #pragma warning disable CS0618
@@ -180,7 +174,7 @@ internal static class LiveUsbPoll
                     lock (gate)
                     {
                         gamepads = connected;
-                        foreach (var key in endpoints.Keys.Where(k => !Verified(k, out _)).ToArray()) endpoints.Remove(key);
+                        foreach (var key in endpoints.Keys.Where(k => (!Verified(k, out var id) || endpoints[k].Instance != id)).ToArray()) endpoints.Remove(key);
                     }
                     refresh.Restart();
                 }
@@ -203,14 +197,14 @@ internal static class LiveUsbPoll
                     {
                         lost = currentLost;
                         endpoints.Clear(); // Fresh warmup after incomplete capture, with sticky loss count.
-                        names.Clear(); descriptors.Clear(); configurations.Clear();
+                        topology.Clear(); descriptors.Clear(); configurations.Clear();
                         first = true; // A lost delete/create event could make cached attribution unsafe.
                         generation++;
                         acceptAfter = Now;
                     }
                     var now = Now;
                     // Never pick the busiest pipe: multiple matching HID pipes are ambiguous.
-                    var groups = descriptors.Keys.Where(k => Verified(k, out _)).GroupBy(k => names[k.Device]);
+                    var groups = descriptors.Keys.Where(k => Verified(k, out _)).GroupBy(k => topology.Resolve(k.Device, gamepads)!);
                     foreach (var group in groups)
                     {
                         var keys = group.ToArray();

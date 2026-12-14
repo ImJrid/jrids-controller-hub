@@ -94,3 +94,10 @@ sandbox.stopLivePoll();
 frame([pad('pad2', 8000)]);
 assert.match(el('hz').textContent, /1,?000 Hz/);
 console.log('LivePoll warmup, loss, stale run, stopped capture and admin-error tests passed.');
+
+sandbox.startLivePoll();
+sandbox.applyLivePoll({type: 'live-poll-data', id: 'test-run', streams: [], gamepadsDetected: 1});
+assert.equal(el('detected-name').textContent, 'Controller detected · checking USB timing');
+assert.equal(el('hz').textContent, '—');
+assert.equal(el('device-picker').hidden, true);
+console.log('Detected-controller metadata-wait heading regression passed.');
