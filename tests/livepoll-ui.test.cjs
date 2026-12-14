@@ -101,3 +101,11 @@ assert.equal(el('detected-name').textContent, 'Controller detected · checking U
 assert.equal(el('hz').textContent, '—');
 assert.equal(el('device-picker').hidden, true);
 console.log('Detected-controller metadata-wait heading regression passed.');
+
+assert.equal(el('axis').children[0].textContent, 10000);
+frame([pad('8k', 8000)]);
+assert.equal(el('axis').children[0].textContent, 10000);
+assert.match(el('hz').textContent, /8,?000 Hz/);
+frame([pad('8k', 14000)]);
+assert.equal(el('axis').children[0].textContent, 14000);
+console.log('8K graph baseline and automatic expansion tests passed.');

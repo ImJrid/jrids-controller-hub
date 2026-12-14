@@ -1,0 +1,78 @@
+name: Publish Jrids Controller Hub v1.0.17
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v1.0.17.yml'
+permissions:
+  contents: write
+concurrency:
+  group: jrids-release-v1.0.17
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify release version and JavaScript
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content JridsControllerHub.csproj -Raw
+          if ($project.Project.PropertyGroup.Version -ne '1.0.17') { throw 'Unexpected release version' }
+          if (!(Select-String -Path installer/JridsControllerHub.iss -SimpleMatch '#define MyAppVersion "1.0.17"')) { throw 'Installer version mismatch' }
+          node --check app.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/livepoll-ui.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test measurement and Windows ETW lifecycle
+        shell: pwsh
+        run: |
+          dotnet run --project tests/LivePoll.Tests -c Release -- --smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          dotnet publish JridsControllerHub.csproj -c Release -o release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify packaged LivePoll helper
+        shell: pwsh
+        run: |
+          dotnet run --project tests/LivePoll.Tests -c Release --no-build -- --smoke --helper 'release/Jrids Controller Hub.exe'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build installer and portable ZIP
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $iscc installer\JridsControllerHub.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path release\* -DestinationPath JridsControllerHub-1.0.17-portable.zip
+          if (!(Test-Path 'installer-output/JridsControllerHubSetup.exe') -or !(Test-Path 'JridsControllerHub-1.0.17-portable.zip')) {
+            throw 'Release assets missing'
+          }
+      - name: Publish installer and portable ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.0.17 --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) { throw 'Release v1.0.17 already exists; refusing to overwrite it.' }
+          $notes = @'
+          - Fixed native Windows USB device paths and USBHUB3 topology decoding that blocked controller endpoint verification.
+          - Fixed UCX completion decoding where the ETW library returned the URB structure as a string, leaving readings blank.
+          - Preserves verified controller-only attribution, continuous five-second rolling measurements and 100 ms display updates.
+          - Graph starts at 10,000 Hz for 8K controllers and expands automatically above that.
+          - Added native event fixtures, malformed-record checks, continuous 8K regression tests and graph scale tests.
+          - Windows tests, packaged capture checks and installer build passed before publication. Native decoding was also checked against live USB events; physical-controller detection and accuracy have not been hardware-verified.
+          '@
+          $notes | Set-Content -Encoding utf8 release-notes.txt
+          gh release create v1.0.17 'installer-output/JridsControllerHubSetup.exe' 'JridsControllerHub-1.0.17-portable.zip' --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Jrids Controller Hub 1.0.17' --notes-file release-notes.txt --draft
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit v1.0.17 --repo "$env:GITHUB_REPOSITORY" --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

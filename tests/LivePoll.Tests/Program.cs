@@ -94,6 +94,75 @@ Check(LivePollTopology.PortPath(2U, new uint[] { 3, 0, 0, 0, 0, 0 }) is null, "i
 var noPci = new Dictionary<string, object?>(ucxController) { ["fid_PciVendorId"] = 0U };
 Check(LivePollTopology.ControllerAddress(noPci.GetValueOrDefault) is null, "zero PCI metadata cannot create a false match");
 Console.WriteLine("UCX/USBHUB3 device-detection regression tests passed.");
+
+Check(LivePollAttribution.InstanceFromPath(@"\??\USB#VID_1234&PID_5678#SERIAL1#{GUID}") == id,
+    "kernel device path prefix must match Raw Input Win32 path");
+byte[] MakeCompletion(int pointerSize, uint flags = 1, uint ntStatus = 0, uint urbStatus = 0)
+{
+    using var memory = new MemoryStream();
+    using var writer = new BinaryWriter(memory);
+    writer.Write(new byte[5 * pointerSize]);
+    writer.Write((ushort)(16 + 14 * pointerSize)); writer.Write((ushort)9); writer.Write(urbStatus);
+    writer.Write(new byte[3 * pointerSize]); writer.Write(flags); writer.Write(64U);
+    writer.Write(new byte[11 * pointerSize]); writer.Write(ntStatus);
+    return memory.ToArray();
+}
+byte[] MakeHub(int pointerSize)
+{
+    using var memory = new MemoryStream();
+    using var writer = new BinaryWriter(memory);
+    void Text(string value) { writer.Write(System.Text.Encoding.Unicode.GetBytes(value)); writer.Write((ushort)0); }
+    writer.Write(new byte[2 * pointerSize]); writer.Write(3U);
+    Text("Gamepad"); Text(@"\??\USB#VID_1234&PID_5678#SERIAL1#{GUID}");
+    writer.Write(new byte[] { 18,1,0,2,0,0,0,64,0x34,0x12,0x78,0x56,0,1,1,2,3,1 });
+    byte[] configuration = [9,2,25,0,1,1,0,128,50, 9,4,2,0,1,3,0,0,0, 7,5,0x81,3,64,0,1];
+    writer.Write((ushort)configuration.Length); writer.Write(configuration);
+    Text(@"\Device\USBPDO-1"); writer.Write((byte)0);
+    writer.Write(2U); foreach (uint port in new uint[] {3,2,0,0,0,0}) writer.Write(port);
+    foreach (uint field in new uint[] {0,20,0,0x8086,0x1234,1,0,0}) writer.Write(field);
+    return memory.ToArray();
+}
+foreach (int pointerSize in new[] {4,8})
+{
+    var bytes = MakeCompletion(pointerSize, 3);
+    foreach (int version in new[] {0,1})
+    {
+        var completion = LivePollNativeEvents.ReadCompletion(bytes, pointerSize, version);
+        Check(completion is { Flags: 3, NtStatus: 0, UrbStatus: 0 }, "raw completion fields decode without string projection");
+        Check(LivePollNativeEvents.ReadCompletion(bytes[..^1], pointerSize, version) is null, "short completion rejected");
+    }
+    Check(LivePollNativeEvents.ReadCompletion(bytes, pointerSize, 2) is null, "unknown completion version rejected");
+    Check(LivePollNativeEvents.ReadCompletion(MakeCompletion(pointerSize, 0, 0xc0000001, 0xc0000002),pointerSize,1)
+        is {Flags:0,NtStatus:0xc0000001,UrbStatus:0xc0000002}, "OUT and error status remain distinguishable");
+    var hubBytes = MakeHub(pointerSize);
+    foreach (int version in new[] {0,1,2})
+    {
+        var hub = LivePollNativeEvents.ReadHub(hubBytes,pointerSize,version);
+        Check(hub is not null, "raw hub record decoded");
+        Check(LivePollAttribution.InstanceFromPath(hub!.Path) == id, "raw kernel hub path normalized");
+        Check(LivePollTopology.ControllerAddress(hub.Topology.GetValueOrDefault) == "PCI:0:20:0:32902",
+            "fixed-size port array must not shift PCI metadata offsets");
+        Check(LivePollAttribution.Interfaces(hub.Configuration).GetValueOrDefault((byte)0x81,-1)==2, "raw configuration maps input endpoint");
+    }
+    Check(LivePollNativeEvents.ReadHub(hubBytes[..30],pointerSize,2) is null, "short hub record rejected");
+    Check(LivePollNativeEvents.ReadHub(hubBytes,pointerSize,3) is null, "unknown hub version rejected");
+}
+var continuous = new LivePollWindow();
+var validCompletion = MakeCompletion(8);
+int readyFrames = 0;
+for (int frame = 0; frame < 120; frame++)
+{
+    for (int sample = 0; sample < 800; sample++)
+    {
+        var completion = LivePollNativeEvents.ReadCompletion(validCompletion,8,1);
+        if (completion is {NtStatus:0,UrbStatus:0} && (completion.Flags & 1) != 0)
+            continuous.Add(frame * 100 + sample * .125);
+    }
+    var reading = continuous.Read((frame + 1) * 100);
+    if (reading.Ready) { readyFrames++; Check(Math.Abs(reading.Hz-8000)<1, "continuous 8K completion rate"); }
+}
+Check(readyFrames == 71, "100ms frames continue past five-second warmup without ending capture");
+Console.WriteLine("Native event decoding, kernel paths and continuous 8K regression tests passed.");
 Console.WriteLine("LivePoll measurement and attribution tests passed.");
 
 if (args.Contains("--smoke"))

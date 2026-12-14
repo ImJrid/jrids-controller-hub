@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.16";
+const APP_VERSION = "1.0.17";
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -325,7 +325,7 @@ function stopLivePoll() {
 function drawLivePollGraph() {
   const now = performance.now();
   livePollHistory = livePollHistory.filter(p => p.t >= now - 30000);
-  const highest = Math.max(1000, ...livePollHistory.map(p => p.hz ?? 0));
+  const highest = Math.max(10000, ...livePollHistory.map(p => p.hz ?? 0));
   const ceiling = Math.ceil(highest / (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250)) *
     (highest > 4000 ? 2000 : highest > 1000 ? 500 : 250);
   const axis = livePollEl("axis");

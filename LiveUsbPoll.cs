@@ -88,26 +88,23 @@ internal static class LiveUsbPoll
             lock (gate)
             {
                 var device = Number(data, "fid_UsbDevice");
-                var path = Field(data, "fid_DeviceInterfacePath") as string;
-                if (path is not null)
+                if (data.ProviderGuid == Hub)
                 {
-                    var instance = LivePollAttribution.InstanceFromPath(path);
-                    if (instance.StartsWith(@"USB\VID_"))
-                    {
-                        if (data.ProviderGuid == Hub && Field(data, "fid_ConfigurationDescriptor") is byte[] config)
-                        {
-                            if (configurations.Count >= 4096) throw new InvalidOperationException("USB configuration limit reached; reconnect LivePoll.");
-                            topology.ObserveHub(instance, field => Field(data, field));
-                            var mapping = LivePollAttribution.Interfaces(config);
-                            if (configurations.TryGetValue(instance, out var priorMapping) &&
-                                !priorMapping.OrderBy(p => p.Key).SequenceEqual(mapping.OrderBy(p => p.Key)))
-                                foreach (var key in endpoints.Keys.Where(k => topology.Resolve(k.Device, gamepads) == instance).ToArray())
-                                    endpoints.Remove(key);
-                            configurations[instance] = mapping;
-                        }
-                    }
+                    if ((int)data.ID != 6) return;
+                    var metadata = LivePollNativeEvents.ReadHub(data.EventData(), data.PointerSize, data.Version);
+                    if (metadata is null) return;
+                    var instance = LivePollAttribution.InstanceFromPath(metadata.Path);
+                    if (!instance.StartsWith(@"USB\VID_")) return;
+                    if (configurations.Count >= 4096) throw new InvalidOperationException("USB configuration limit reached; reconnect LivePoll.");
+                    topology.ObserveHub(instance, metadata.Topology.GetValueOrDefault);
+                    var mapping = LivePollAttribution.Interfaces(metadata.Configuration);
+                    if (configurations.TryGetValue(instance, out var priorMapping) &&
+                        !priorMapping.OrderBy(p => p.Key).SequenceEqual(mapping.OrderBy(p => p.Key)))
+                        foreach (var key in endpoints.Keys.Where(k => topology.Resolve(k.Device, gamepads) == instance).ToArray())
+                            endpoints.Remove(key);
+                    configurations[instance] = mapping;
+                    return;
                 }
-                if (data.ProviderGuid != Ucx) return;
                 if ((int)data.ID is 3 or 5 or 8 or 9 or 14 or 15)
                     topology.ObserveUcx((int)data.ID, field => Field(data, field));
                 if (device is null or 0) return;
@@ -139,12 +136,10 @@ internal static class LiveUsbPoll
                 }
                 // One completion event per URB; do not count start or payload variants.
                 if ((int)data.ID != 27 || !Verified(endpointKey, out var matchedInstance)) return;
-                var status = Number(data, "fid_IRP_NtStatus");
-                var urbStatus = Number(data, "fid_URB_Hdr_Status", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
-                var flags = Number(data, "fid_URB_TransferFlags", "fid_UCX_URB_BULK_OR_INTERRUPT_TRANSFER");
-                if (status is null || urbStatus is null || flags is null) { missingStatus++; return; }
-                if (status != 0 || urbStatus != 0) { failedTransfers++; return; }
-                if ((flags.Value & 1) == 0) return;
+                var completion = LivePollNativeEvents.ReadCompletion(data.EventData(), data.PointerSize, data.Version);
+                if (completion is null) { missingStatus++; return; }
+                if (completion.NtStatus != 0 || completion.UrbStatus != 0) { failedTransfers++; return; }
+                if ((completion.Flags & 1) == 0) return;
                 if (!endpoints.TryGetValue(endpointKey, out var endpoint) || endpoint.Instance != matchedInstance)
                 {
                     if (endpoints.Count >= 128) throw new InvalidOperationException("Controller sample limit reached; reconnect LivePoll.");
