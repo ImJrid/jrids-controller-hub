@@ -266,7 +266,8 @@ if (settingsBg) {
 function showView(id) {
   if (id !== "livepoll") stopLivePoll();
   views.forEach((view) => view.classList.toggle("active", view.id === `view-${id}`));
-  const navId = id === "livepoll" || id === "deeppoll" ? "usbpoll" : id;
+  const navId = id === "livepoll" || id === "deeppoll" ? "usbpoll" : TOOLS[id] ? "software" : id;
+  document.querySelector(".content").scrollTop = 0;
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === navId);
   });
@@ -288,9 +289,15 @@ let livePollLastTimestamp = null;
 let livePollAxisCeiling = null;
 const livePollEl = (id) => document.getElementById("live-poll-" + id);
 const livePollText = (id, text) => { livePollEl(id).textContent = text; };
+function livePollBadge(label, state = "waiting", hasReading = false) {
+  livePollText("badge", label);
+  livePollEl("badge").setAttribute("data-state", state);
+  livePollEl("empty").hidden = hasReading;
+}
 const formatLiveHz = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " Hz";
 
 function resetLivePollStats() {
+  livePollBadge("Waiting");
   livePollHistory = [];
   livePollText("window", "USB completion rate");
   livePollText("timing", "");
@@ -313,9 +320,12 @@ function startLivePoll() {
   resetLivePollStats();
   renderLivePollDevices([]);
   livePollText("quality", "");
+  livePollEl("quality").setAttribute("data-state", "normal");
   livePollText("timing", "");
+  livePollBadge("Allow Windows prompt", "waiting");
   livePollText("status", "Administrator permission required. Allow the Windows prompt to start continuous USB capture…");
   if (!window.chrome?.webview) {
+    livePollBadge("Desktop app required");
     livePollText("status", "LivePoll is available in the Windows desktop app.");
     return;
   }
@@ -408,6 +418,7 @@ function applyLivePoll(data) {
       renderLivePollDevices([]);
       resetLivePollStats();
     }
+    livePollBadge(data.type === "live-poll-error" ? "Needs attention" : data.stopped ? "Capture stopped" : "Connecting", data.type === "live-poll-error" ? "warning" : "waiting");
     return;
   }
   if (data.type !== "live-poll-data") return;
@@ -416,6 +427,7 @@ function applyLivePoll(data) {
   if (data.failedTransfers > 0) warnings.push(`${data.failedTransfers} failed controller transfers`);
   if (data.missingStatus > 0) warnings.push(`${data.missingStatus} completions excluded because status/direction was unavailable`);
   livePollText("quality", warnings.length ? warnings.join(" • ") : "No ETW event loss reported. Hardware accuracy has not been independently verified.");
+  livePollEl("quality").setAttribute("data-state", warnings.length ? "warning" : "normal");
   const streams = livePollControllers(data);
   const next = streams.find(s => s.key === livePollChoice) || streams[0];
   const nextChoice = next?.key || "";
@@ -433,10 +445,12 @@ function applyLivePoll(data) {
   renderLivePollDevices(streams);
   const stream = selectedInput;
   if (!stream && inputs.length > 1) {
+    livePollBadge("Choose an input", "warning");
     livePollText("status", "This controller has multiple verified inputs. Choose a controller input above to see its live rate. Each input is measured separately.");
     return;
   }
   if (!stream) {
+    livePollBadge(data.gamepadsDetected > 0 ? "Checking USB" : "Connect a controller");
     if (data.gamepadsDetected > 0) livePollText("detected-name", data.gamepadsDetected === 1
       ? "Controller detected · checking USB timing"
       : `${data.gamepadsDetected} controllers detected · checking USB timing`);
@@ -450,6 +464,7 @@ function applyLivePoll(data) {
   const hasReading = stream.ready || (stream.available === true && stream.samples >= 2 &&
     stream.coverageMs > 0 && stream.interval > 0);
   if (!hasReading || stream.overflows > 0) {
+    livePollBadge(stream.overflows > 0 ? "Needs attention" : "Waiting for reports", stream.overflows > 0 ? "warning" : "waiting");
     for (const id of ["hz", "avg", "range", "interval", "jitter", "samples"]) livePollText(id, "—");
     livePollText("timing", "");
     livePollText("window", "USB completion rate");
@@ -462,6 +477,7 @@ function applyLivePoll(data) {
     drawLivePollGraph();
     return;
   }
+  livePollBadge(stream.lastReportAgeMs > 500 ? "Reports paused" : "Measuring", stream.lastReportAgeMs > 500 || warnings.length ? "warning" : "live", true);
   livePollText("window", stream.ready ? "Rolling USB completion rate · 5 seconds" : "USB completion rate · settling");
   livePollText("status", stream.lastReportAgeMs > 500
     ? "No recent controller completions. The measured rate includes this pause; check the USB connection."
@@ -516,10 +532,7 @@ let configNavActive = false;
 let returnViewAfterConfig = "home";
 
 function markConfigNav(url) {
-  const matchingNav = [...document.querySelectorAll(".nav-btn[data-config-url]")]
-    .find((btn) => btn.dataset.configUrl === url)
-    || ([TOOLS.marius.url, TOOLS.marius.updateUrl, "https://devsetup.mariusboard.com/"].includes(url)
-      ? document.querySelector('.nav-btn[data-view="marius"]') : null);
+  const matchingNav = document.querySelector('.nav-btn[data-view="software"]');
   if (!matchingNav) {
     configNavActive = false;
     return;
@@ -784,7 +797,7 @@ if (versionLabel) versionLabel.textContent = `Version ${APP_VERSION}`;
 if (TEST_BUILD) {
   document.title = window.jridsBuild?.title || "Jrids Controller Hub Test";
   document.querySelector(".titlebar-brand span").textContent = document.title;
-  document.querySelector(".update-hint").textContent = "Private installer test. Update installs the bundled second test version and reopens the app. Your normal hub has separate settings. Remove this test using Windows Settings → Apps.";
+  document.querySelector(".update-hint").textContent = "Private test edition with separate settings. Remove it using Windows Settings → Apps.";
 }
 
 function updateClock() {
