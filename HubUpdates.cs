@@ -15,6 +15,11 @@ internal static class HubDistribution
 #else
     internal static bool IsDesignPreview => false;
 #endif
+#if BOARD_PREVIEW
+    internal static bool IsBoardPreview => true;
+#else
+    internal static bool IsBoardPreview => false;
+#endif
 #if VELOPACK_TEST
     internal static bool IsTest => true;
     internal static UpdateManager CreateManager() => PreviewDistribution.CreateManager();
@@ -39,7 +44,7 @@ internal sealed partial class HubForm
         try
         {
             if (_updateRestarting || IsDisposed || _updateLifetime.IsCancellationRequested) return;
-            if (HubDistribution.IsDesignPreview)
+            if (HubDistribution.IsDesignPreview || HubDistribution.IsBoardPreview)
             {
                 PostWebJson(new { type = "update-result", tag = HubDistribution.Version, newer = false });
                 return;

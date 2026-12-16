@@ -4,7 +4,9 @@ internal static class HubProfile
 {
     internal static string Root => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-#if DESIGN_PREVIEW
+#if BOARD_PREVIEW
+        PreviewDistribution.IsSmokeTest ? "JridsControllerHubBoardPreviewSmoke" : "JridsControllerHubBoardPreview"
+#elif DESIGN_PREVIEW
         "JridsControllerHubDesignPreview"
 #elif MIGRATION_TEST
         "JridsControllerHubMigrationTest"

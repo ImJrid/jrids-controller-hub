@@ -36,6 +36,10 @@
     <DefineConstants>$(DefineConstants);DESIGN_PREVIEW;VELOPACK_TEST</DefineConstants>
     <Product>Jrids Controller Hub Preview</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(BoardPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);BOARD_PREVIEW;VELOPACK_TEST</DefineConstants>
+    <Product>Jrids Controller Hub Board Preview</Product>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
