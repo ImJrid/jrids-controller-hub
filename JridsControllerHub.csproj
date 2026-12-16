@@ -89,6 +89,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\ps-layout.png</TargetPath>
     </Content>
+    <Content Include="assets\overview-controller.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\assets\overview-controller.png</TargetPath>
+    </Content>
     <Content Include="assets\xbox-layout.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\xbox-layout.png</TargetPath>
