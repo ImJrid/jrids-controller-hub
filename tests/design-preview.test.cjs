@@ -5,8 +5,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const production = process.argv.includes('--production');
+const productionVersion = fs.readFileSync(path.join(__dirname, '../JridsControllerHub.csproj'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
 const buildInfo = production
-  ? { version: '1.0.24', test: false, design: false, title: 'Jrids Controller Hub' }
+  ? { version: productionVersion, test: false, design: false, title: 'Jrids Controller Hub' }
   : { version: '1.0.24-design.3', test: true, design: true, title: 'Jrids Controller Hub Preview' };
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
