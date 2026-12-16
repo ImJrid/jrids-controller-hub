@@ -1925,10 +1925,8 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
 .hero-copy .launch-actions { margin-top: 22px; gap: 8px; }
 .launch-btn { border-radius: 7px; font-size: 11px; padding: 11px 16px; letter-spacing: .01em; text-transform: none; min-height: 38px; }
 .launch-btn.alt { background: transparent; color: var(--text); }
-.hero-controller { width: 36%; max-width: 215px; color: var(--muted); text-align: center; }
-.hero-controller svg { width: 100%; stroke: currentColor; stroke-width: 1.6; }
-.hero-controller .controller-outline { stroke: var(--text); fill: var(--bg); }
-.hero-controller .controller-accent { stroke: var(--accent); stroke-width: 3; }
+.hero-controller { flex: 0 0 36%; max-width: 240px; color: var(--muted); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.hero-controller img { display: block; width: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 12px 12px #00000040); }
 .hero-controller span { font-size: 8px; letter-spacing: .18em; opacity: .7; }
 .overview-update { padding: 23px; display: flex; flex-direction: column; align-items: flex-start; }
 .card-topline { display: flex; align-items: center; justify-content: space-between; width: 100%; }
@@ -2000,7 +1998,7 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
   .titlebar { gap: 8px; }
   .titlebar-brand { font-size: 9px; gap: 7px; }
   .theme-dock { gap: 5px; padding: 4px; }
-  .hero-controller { display: none; }
+  .hero-controller { flex-basis: 30%; min-width: 100px; }
   .overview-grid { grid-template-columns: minmax(0, 1.8fr) minmax(195px, 1fr); }
   .controller-hero { padding: 23px; }
   .quick-card { padding: 17px; }

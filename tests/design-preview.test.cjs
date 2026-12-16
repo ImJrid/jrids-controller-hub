@@ -11,7 +11,7 @@ const { pathToFileURL } = require('node:url');
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**/*', route => route.abort());
   await page.addInitScript(() => {
-    window.jridsBuild = { version: '1.0.24-design.1', test: true, design: true, title: 'Jrids Controller Hub Preview' };
+    window.jridsBuild = { version: '1.0.24-design.2', test: true, design: true, title: 'Jrids Controller Hub Preview' };
     window.messages = [];
     window.bridgeHandlers = [];
     window.chrome = { webview: {
@@ -24,9 +24,9 @@ const { pathToFileURL } = require('node:url');
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.locator('#welcome-start').click();
   const deliver = frame => page.evaluate(frame => window.bridgeHandlers.forEach(fn => fn({ data: frame })), frame);
-  await deliver({ type: 'update-result', tag: '1.0.24-design.1', newer: false });
+  await deliver({ type: 'update-result', tag: '1.0.24-design.2', newer: false });
   await page.waitForFunction(() => document.getElementById('home-update-status').textContent.includes('latest test'));
-  assert.equal(await page.locator('#home-version').textContent(), '1.0.24-design.1');
+  assert.equal(await page.locator('#home-version').textContent(), '1.0.24-design.2');
   assert.equal(await page.locator('.nav-btn').count(), 7);
   assert.equal(await page.evaluate(() => {
     const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
