@@ -14,9 +14,9 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-#if VELOPACK_TEST
         // Process installer hooks before WinForms or either USB capture helper starts.
         Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+#if VELOPACK_TEST
         PreviewDistribution.Configure(args);
 #endif
         if (args.Length >= 1 && args[0] == "--usb-poll")
@@ -80,7 +80,7 @@ internal sealed partial class HubForm : Form
     {
         Text = "Jrids Controller Hub";
 #if VELOPACK_TEST
-        Text += " Test";
+        Text = PreviewDistribution.Title;
         if (PreviewDistribution.IsSmokeTest)
         {
             ShowInTaskbar = false;
@@ -207,9 +207,9 @@ internal sealed partial class HubForm : Form
             OpenExternal(args.Uri);
         };
 
-#if VELOPACK_TEST
-        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = PreviewDistribution.Version, test = true });
+        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = HubDistribution.Version, test = HubDistribution.IsTest, title = Text });
         await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"window.jridsBuild = {buildInfo};");
+#if VELOPACK_TEST
         if (PreviewDistribution.IsSmokeTest)
             _webView.CoreWebView2.NavigationCompleted += RunPreviewSmokeTest;
 #endif
@@ -316,7 +316,6 @@ internal sealed partial class HubForm : Form
         });
     }
 
-    private bool _updateInProgress;
     private bool _usbPollBusy;
 
     private CancellationTokenSource? _livePollCancellation;
@@ -496,59 +495,6 @@ internal sealed partial class HubForm : Form
         }
     }
 
-    private async Task CheckForUpdatesAsync(bool apply)
-    {
-#if VELOPACK_TEST
-        await CheckForPreviewUpdatesAsync(apply);
-#else
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "JridsControllerHub");
-            http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
-            var json = await http.GetStringAsync("https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest");
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
-            var html = doc.RootElement.GetProperty("html_url").GetString() ?? "";
-            var setupUrl = FindSetupAssetUrl(doc.RootElement)
-                ?? $"https://github.com/ImJrid/jrids-controller-hub/releases/download/{tag}/JridsControllerHubSetup.exe";
-            var newer = IsNewerThanCurrent(tag);
-            var installing = apply && newer && CanInstallUpdate() && !_updateInProgress;
-            PostWebJson(new { type = "update-result", tag, html, newer, installing });
-
-            if (!installing)
-            {
-                return;
-            }
-
-            _updateInProgress = true;
-            var setupPath = Path.Combine(Path.GetTempPath(), "JridsControllerHubSetup.exe");
-            await using (var output = File.Create(setupPath))
-            await using (var input = await http.GetStreamAsync(setupUrl))
-            {
-                await input.CopyToAsync(output);
-            }
-
-            BeginInvoke(() =>
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = setupPath,
-                    Arguments = "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /CLOSEAPPLICATIONS",
-                    UseShellExecute = true
-                });
-                Close();
-            });
-        }
-        catch
-        {
-            _updateInProgress = false;
-            const string payload = """{"type":"update-result","error":"offline"}""";
-            BeginInvoke(() => _webView.CoreWebView2.PostWebMessageAsJson(payload));
-        }
-#endif
-    }
-
     private void PostWebJson(object payload)
     {
         var json = System.Text.Json.JsonSerializer.Serialize(payload);
@@ -705,111 +651,9 @@ internal sealed partial class HubForm : Form
         _embedView.Bounds = new Rectangle(sidebarWidth, titlebarHeight + configBarHeight, contentWidth, contentHeight);
     }
 
-    private bool CanInstallUpdate() => FindUninstaller() is not null && !Debugger.IsAttached;
-
-    private static string? FindSetupAssetUrl(System.Text.Json.JsonElement release)
-    {
-        if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != System.Text.Json.JsonValueKind.Array)
-        {
-            return null;
-        }
-
-        foreach (var asset in assets.EnumerateArray())
-        {
-            var name = asset.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
-            if (!string.Equals(name, "JridsControllerHubSetup.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return asset.TryGetProperty("browser_download_url", out var urlEl) ? urlEl.GetString() : null;
-        }
-
-        return null;
-    }
-
-    private static bool IsNewerThanCurrent(string tag)
-    {
-        var current = typeof(HubForm).Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
-        var parts = tag.TrimStart('v', 'V')
-            .Split('.', '-', '+')
-            .Select(part => int.TryParse(part, out var number) ? number : (int?)null)
-            .Where(number => number.HasValue)
-            .Select(number => number!.Value)
-            .ToList();
-        while (parts.Count < 4)
-        {
-            parts.Add(0);
-        }
-
-        return new Version(parts[0], parts[1], parts[2], parts[3]) > current;
-    }
-
-    private static string? FindUninstaller()
-    {
-        try
-        {
-            var local = Directory.GetFiles(AppContext.BaseDirectory, "unins*.exe")
-                .FirstOrDefault(file => Path.GetFileName(file).StartsWith("unins", StringComparison.OrdinalIgnoreCase));
-            if (local is not null)
-            {
-                return local;
-            }
-        }
-        catch
-        {
-            // Portable copies have no Inno uninstaller beside the exe.
-        }
-
-        const string keyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F3C2A91-4B6E-4D1A-9C7F-2E5A8B0D1C44}_is1";
-        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
-        {
-            try
-            {
-                using var key = hive.OpenSubKey(keyPath);
-                var parsed = ParseUninstallPath(key?.GetValue("UninstallString") as string);
-                if (parsed is not null && File.Exists(parsed))
-                {
-                    return parsed;
-                }
-            }
-            catch
-            {
-                // Try the other hive.
-            }
-        }
-
-        return null;
-    }
-
-    private static string? ParseUninstallPath(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        value = value.Trim();
-        if (value.StartsWith('"'))
-        {
-            var end = value.IndexOf('"', 1);
-            if (end > 1)
-            {
-                return value[1..end];
-            }
-        }
-
-        var exe = value.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
-        return exe >= 0 ? value[..(exe + 4)].Trim('"') : null;
-    }
-
     private static void OpenExternal(string url)
     {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return;
-        }
-
+        if (string.IsNullOrWhiteSpace(url)) return;
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 

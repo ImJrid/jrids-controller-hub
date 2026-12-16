@@ -1,9 +1,12 @@
 param(
     [string]$OutputRoot = (Join-Path $PSScriptRoot ('../../velopack-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
-    [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe')
+    [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe'),
+    [switch]$MigrationTest
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+$packageId = if ($MigrationTest) { 'ImJrid.ControllerHub.MigrationTest' } else { 'ImJrid.ControllerHub.Test' }
+$title = if ($MigrationTest) { 'Jrids Controller Hub Migration Test' } else { 'Jrids Controller Hub Test' }
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 if (Test-Path -LiteralPath $OutputRoot) { throw 'Use a new output directory to avoid mixing test packages.' }
 New-Item -ItemType Directory -Path $OutputRoot | Out-Null
@@ -22,7 +25,7 @@ try {
         $version = "1.0.23-test.$iteration"
         $publish = Join-Path $OutputRoot "publish-$iteration"
         $feed = Join-Path $OutputRoot "feed-$iteration"
-        dotnet publish JridsControllerHub.csproj -c Release -p:VelopackTest=true "-p:Version=$version" -o $publish --no-restore -v quiet
+        dotnet publish JridsControllerHub.csproj -c Release -p:VelopackTest=true "-p:MigrationTest=$MigrationTest" "-p:Version=$version" -o $publish --no-restore -v quiet
         if ($LASTEXITCODE) { throw "Publishing $version failed." }
         if ($iteration -eq 1) {
             $bundled = Join-Path $publish 'test-feed'
@@ -32,8 +35,8 @@ try {
                 Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $bundled ($_.BaseName + '.payload'))
             }
         }
-        & $Vpk pack --packId ImJrid.ControllerHub.Test --packVersion $version --packDir $publish `
-            --packTitle 'Jrids Controller Hub Test' --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `
+        & $Vpk pack --packId $packageId --packVersion $version --packDir $publish `
+            --packTitle $title --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `
             --icon assets/jrids.ico --framework webview2 --channel win-preview --runtime win-x64 `
             --outputDir $feed --delta None --noPortable --yes --skip-updates --legacyConsole
         if ($LASTEXITCODE) { throw "Packaging $version failed." }
@@ -54,7 +57,7 @@ try {
         }
     }
     $setup = Join-Path $OutputRoot 'JridsControllerHubTestSetup.exe'
-    Copy-Item -LiteralPath (Join-Path $OutputRoot 'feed-1/ImJrid.ControllerHub.Test-win-preview-Setup.exe') -Destination $setup
+    Copy-Item -LiteralPath (Join-Path $OutputRoot "feed-1/$packageId-win-preview-Setup.exe") -Destination $setup
     Get-FileHash -Algorithm SHA256 -LiteralPath $setup
     Write-Output "Test installer: $setup"
 }
