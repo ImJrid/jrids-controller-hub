@@ -1,0 +1,30 @@
+[
+  {
+    "board": "suiovoi",
+    "vendorId": "1209",
+    "productId": "4b14",
+    "revision": "0118",
+    "usbProduct": "SuiOvOi Xinput",
+    "mode": "XInput",
+    "evidence": "User identified the connected board as Suiovoi. Read-only Windows present-device scan confirmed its physical USB product string and controller interface. No serial number recorded.",
+    "scope": "This tested board and firmware mode only; shared USB IDs alone must not identify a board."
+  },
+  {
+    "board": "hyperstrike",
+    "vendorId": "0170",
+    "productId": "bb80",
+    "usbProduct": "HyperStrike XINPUT",
+    "mode": "XInput",
+    "evidence": "User confirmed Hyperstrike connected alone. The native read-only controller scan returned this physical USB product string. No serial number recorded.",
+    "scope": "This tested board and firmware mode only; shared USB IDs alone must not identify a board."
+  },
+  {
+    "board": "marius",
+    "vendorId": "39ae",
+    "productId": "500a",
+    "usbProduct": "MH5 Analog",
+    "mode": "As connected by user",
+    "evidence": "User confirmed Marius connected alone. The native read-only controller scan returned this physical USB product string. No serial number recorded.",
+    "scope": "This tested board and firmware mode only; MH5 Analog is the observed USB product name, not a claim to identify every Marius model or mode."
+  }
+]

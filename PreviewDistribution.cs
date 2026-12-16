@@ -10,7 +10,9 @@ namespace JridsControllerHub;
 // Private installer trial. Production never uses this local test feed.
 internal static class PreviewDistribution
 {
-#if DESIGN_PREVIEW
+#if BOARD_PREVIEW
+    internal const string Title = "Jrids Controller Hub Board Preview";
+#elif DESIGN_PREVIEW
     internal const string Title = "Jrids Controller Hub Preview";
 #elif MIGRATION_TEST
     internal const string Title = "Jrids Controller Hub Migration Test";
@@ -26,6 +28,9 @@ internal static class PreviewDistribution
     {
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
+#if BOARD_PREVIEW
+        if (args.Length == 1 && args[0] == "--test-board-smoke") SmokeMode = args[0];
+#endif
 #if MIGRATION_TEST
         if (args.Length == 0 && File.Exists(Path.Combine(HubProfile.Root, "migration-test.json")) && Version == "1.0.23-test.1")
             SmokeMode = "--test-migration-verify";
@@ -84,6 +89,36 @@ internal sealed partial class HubForm
         try
         {
             if (!e.IsSuccess) throw new InvalidOperationException($"WebView navigation failed: {e.WebErrorStatus}");
+#if BOARD_PREVIEW
+            if (PreviewDistribution.SmokeMode == "--test-board-smoke")
+            {
+                // Real Windows device -> native message -> packaged dashboard.
+                // No serial/instance key is written to the diagnostic result.
+                await _webView.CoreWebView2.ExecuteScriptAsync("document.getElementById('welcome-start').click();");
+                string state = "null";
+                for (int attempt = 0; attempt < 40; attempt++)
+                {
+                    await Task.Delay(250);
+                    state = await _webView.CoreWebView2.ExecuteScriptAsync("""
+                        ({ board: document.getElementById('home-controller-board').textContent,
+                           product: document.getElementById('home-controller-name').textContent,
+                           transport: document.getElementById('home-controller-transport').textContent,
+                           setup: document.getElementById('home-board-setup').dataset.configTitle || '',
+                           version: document.getElementById('home-version').textContent,
+                           preview: window.jridsBuild.boards === true })
+                        """);
+                    using var check = JsonDocument.Parse(state);
+                    if (check.RootElement.GetProperty("setup").GetString() is "Marius" or "Suiovoi" or "Hyperstrike") break;
+                }
+                using var result = JsonDocument.Parse(state);
+                var ok = result.RootElement.GetProperty("setup").GetString() is "Marius" or "Suiovoi" or "Hyperstrike"
+                    && result.RootElement.GetProperty("preview").GetBoolean()
+                    && result.RootElement.GetProperty("version").GetString() == PreviewDistribution.Version;
+                PreviewDistribution.WriteSmokeResult(new { ok, state = result.RootElement });
+                Close();
+                return;
+            }
+#endif
             await _updateLock.WaitAsync();
             _updateLock.Release();
             if (PreviewDistribution.SmokeMode == "--test-migration-verify")

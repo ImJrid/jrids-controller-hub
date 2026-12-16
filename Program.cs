@@ -208,7 +208,7 @@ internal sealed partial class HubForm : Form
             OpenExternal(args.Uri);
         };
 
-        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = HubDistribution.Version, test = HubDistribution.IsTest, design = HubDistribution.IsDesignPreview, title = Text });
+        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = HubDistribution.Version, test = HubDistribution.IsTest, design = HubDistribution.IsDesignPreview, boards = HubDistribution.IsBoardPreview, title = Text });
         await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"window.jridsBuild = {buildInfo};");
 #if VELOPACK_TEST
         if (PreviewDistribution.IsSmokeTest)
@@ -242,6 +242,12 @@ internal sealed partial class HubForm : Form
         }
         catch
         {
+            return;
+        }
+
+        if (type == "controller-boards" && !string.IsNullOrWhiteSpace(toolId) && toolId.Length <= 80)
+        {
+            _ = ReadControllerBoardsAsync(toolId);
             return;
         }
 
