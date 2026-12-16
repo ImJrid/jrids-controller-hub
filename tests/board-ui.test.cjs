@@ -4,6 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const production = process.argv.includes('--production');
+const productionVersion = fs.readFileSync(path.join(__dirname, '../JridsControllerHub.csproj'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
+const buildInfo = production
+  ? { version: productionVersion, boards: false, test: false, title: 'Jrids Controller Hub' }
+  : { version: '1.0.25-board.1', boards: true, test: true, title: 'Jrids Controller Hub Board Preview' };
 const observations = require('./board-observations.json');
 const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.productId}\\TEST`,
   product: o.usbProduct, board: o.board }));
@@ -14,8 +19,8 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('https://**/*', route => route.abort());
-    await page.addInitScript(() => {
-      window.jridsBuild = { version: '1.0.25-board.1', boards: true, test: true, title: 'Jrids Controller Hub Board Preview' };
+    await page.addInitScript(buildInfo => {
+      window.jridsBuild = buildInfo;
       window.messages = [];
       window.bridgeHandlers = [];
       window.chrome = { webview: {
@@ -25,11 +30,12 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
       } };
       window.testPads = [{ id: 'DualSense', connected: true, index: 0, buttons: [], axes: [] }];
       navigator.getGamepads = () => window.testPads;
-    });
+    }, buildInfo);
     await page.goto(pathToFileURL(path.resolve(process.env.HUB_UI_ROOT || '.', 'index.html')).href);
     await page.locator('#welcome-start').click();
-    assert.equal(await page.locator('[data-design-preview]:visible').count(), 2);
-    assert.match(await page.locator('.update-hint').textContent(), /^Board preview/);
+    assert.equal(await page.locator('[data-design-preview]:visible').count(), production ? 0 : 2);
+    assert.equal((await page.locator('.update-hint').textContent()).startsWith('Board preview'), !production);
+    assert.equal(await page.locator('#home-version').textContent(), buildInfo.version);
     const deliver = data => page.evaluate(data => window.bridgeHandlers.forEach(fn => fn({ data })), data);
     let lastReply = '';
     const reply = async (devices, error = false) => {
@@ -49,7 +55,7 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
       assert.match(await page.locator('#home-controller-transport').textContent(), /^Connection: USB/);
       assert.equal(await page.locator('#home-board-setup').getAttribute('data-config-title'), label);
     }
-    const shots = path.resolve('../board-preview-checks');
+    const shots = path.resolve(production ? '../board-production-checks' : '../board-preview-checks');
     fs.mkdirSync(shots, { recursive: true });
     await page.screenshot({ path: path.join(shots, 'marius.png') });
     await page.locator('#home-board-setup').click();
