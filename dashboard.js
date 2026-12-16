@@ -36,6 +36,9 @@
   new MutationObserver(copyUpdate).observe(updateStatus, { childList: true, characterData: true, subtree: true });
   copyUpdate();
   text('home-version', APP_VERSION);
+  document.querySelectorAll('[data-design-preview]').forEach(node => {
+    node.hidden = !window.jridsBuild?.design;
+  });
   if (window.jridsBuild?.design) {
     document.querySelector('.update-hint').textContent = 'Design preview with its own settings. This build does not install production updates. Keep your normal Hub for everyday use. Remove this preview in Windows Settings → Apps.';
     // The existing welcome/licensing notice remains available on the first launch.
