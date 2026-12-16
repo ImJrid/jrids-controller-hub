@@ -23,6 +23,15 @@
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(VelopackTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);VELOPACK_TEST</DefineConstants>
+    <PublishSingleFile>false</PublishSingleFile>
+    <Product>Jrids Controller Hub Test</Product>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VelopackTest)' == 'true'">
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.26" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />

@@ -14,6 +14,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+#if VELOPACK_TEST
+        // Process installer hooks before WinForms or either USB capture helper starts.
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        PreviewDistribution.Configure(args);
+#endif
         if (args.Length >= 1 && args[0] == "--usb-poll")
         {
             var output = args.Length >= 2
@@ -34,7 +39,7 @@ internal static class Program
     }
 }
 
-internal sealed class HubForm : Form
+internal sealed partial class HubForm : Form
 {
     private const int WmNclButtonDown = 0xA1;
     private const int HtCaption = 0x2;
@@ -74,6 +79,14 @@ internal sealed class HubForm : Form
     public HubForm()
     {
         Text = "Jrids Controller Hub";
+#if VELOPACK_TEST
+        Text += " Test";
+        if (PreviewDistribution.IsSmokeTest)
+        {
+            ShowInTaskbar = false;
+            Opacity = 0;
+        }
+#endif
         Width = 1360;
         Height = 860;
         StartPosition = FormStartPosition.CenterScreen;
@@ -163,10 +176,7 @@ internal sealed class HubForm : Form
 
     private async Task InitializeWebViewAsync()
     {
-        var userData = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "JridsControllerHub",
-            "WebView2");
+        var userData = Path.Combine(HubProfile.Root, "WebView2");
         Directory.CreateDirectory(userData);
 
         var env = await CoreWebView2Environment.CreateAsync(null, userData);
@@ -197,6 +207,12 @@ internal sealed class HubForm : Form
             OpenExternal(args.Uri);
         };
 
+#if VELOPACK_TEST
+        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = PreviewDistribution.Version, test = true });
+        await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"window.jridsBuild = {buildInfo};");
+        if (PreviewDistribution.IsSmokeTest)
+            _webView.CoreWebView2.NavigationCompleted += RunPreviewSmokeTest;
+#endif
         _webView.CoreWebView2.Navigate($"https://{AppHost}/index.html");
     }
 
@@ -482,6 +498,9 @@ internal sealed class HubForm : Form
 
     private async Task CheckForUpdatesAsync(bool apply)
     {
+#if VELOPACK_TEST
+        await CheckForPreviewUpdatesAsync(apply);
+#else
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
@@ -527,6 +546,7 @@ internal sealed class HubForm : Form
             const string payload = """{"type":"update-result","error":"offline"}""";
             BeginInvoke(() => _webView.CoreWebView2.PostWebMessageAsJson(payload));
         }
+#endif
     }
 
     private void PostWebJson(object payload)
@@ -617,10 +637,7 @@ internal sealed class HubForm : Form
 
         if (!_embedReady)
         {
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "JridsControllerHub",
-                "ConfigWebView2");
+            var userData = Path.Combine(HubProfile.Root, "ConfigWebView2");
             Directory.CreateDirectory(userData);
 
             var environment = await CoreWebView2Environment.CreateAsync(null, userData);
