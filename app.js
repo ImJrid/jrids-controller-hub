@@ -3,7 +3,8 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = "1.0.22";
+const APP_VERSION = window.jridsBuild?.version || "1.0.22";
+const TEST_BUILD = window.jridsBuild?.test === true;
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
 const THEME_PRESETS = ["#e10600", "#ff9c00", "#ff7a18", "#3aa0ff", "#7c5cff", "#2ecc71"];
@@ -649,10 +650,10 @@ function setUpdateUi({ latest, url, error, checking, installing, prompt, newer }
     return;
   }
   if (error) {
-    status.textContent = "Couldn't check right now. You can still open GitHub.";
-    link.hidden = false;
+    status.textContent = TEST_BUILD ? String(error) : "Couldn't check right now. You can still open GitHub.";
+    link.hidden = TEST_BUILD;
     link.href = UPDATE_PAGE;
-    if (prompt) hideUpdateModal();
+    hideUpdateModal();
     return;
   }
   const updateAvailable = typeof newer === "boolean" ? newer : versionNewer(latest, APP_VERSION);
@@ -660,7 +661,7 @@ function setUpdateUi({ latest, url, error, checking, installing, prompt, newer }
     const tag = String(latest);
     status.textContent = `Version ${tag.replace(/^v/i, "")} is available.`;
     status.classList.add("warn");
-    link.hidden = false;
+    link.hidden = TEST_BUILD;
     link.href = url || UPDATE_PAGE;
     settingsNav?.classList.add("has-update");
     const skipped = localStorage.getItem(SKIP_UPDATE_KEY) === tag;
@@ -673,7 +674,7 @@ function setUpdateUi({ latest, url, error, checking, installing, prompt, newer }
     }
     return;
   }
-  status.textContent = "You're on the latest version.";
+  status.textContent = TEST_BUILD ? "You're on the latest test version." : "You're on the latest version.";
   status.classList.add("ok");
   link.hidden = true;
   settingsNav?.classList.remove("has-update");
@@ -705,6 +706,10 @@ async function checkForUpdates({ prompt = false } = {}) {
     window.chrome.webview.postMessage({ type: "check-update" });
     return;
   }
+  if (TEST_BUILD) {
+    setUpdateUi({ error: "Open the installed test app to check for test updates.", prompt });
+    return;
+  }
   try {
     const response = await fetch(UPDATE_API, { headers: { Accept: "application/vnd.github+json" } });
     if (!response.ok) throw new Error("update check failed");
@@ -720,7 +725,7 @@ window.chrome?.webview?.addEventListener("message", (event) => {
   if (data?.type === "update-result") {
     const prompt = pendingUpdatePrompt;
     pendingUpdatePrompt = false;
-    if (data.error) setUpdateUi({ error: true, prompt });
+    if (data.error) setUpdateUi({ error: data.error, prompt });
     else setUpdateUi({ latest: data.tag, url: data.html, newer: data.newer, installing: data.installing, prompt });
     return;
   }
@@ -769,6 +774,11 @@ document.getElementById("usb-poll-measure")?.addEventListener("click", () => {
 });
 const versionLabel = document.getElementById("app-version");
 if (versionLabel) versionLabel.textContent = `Version ${APP_VERSION}`;
+if (TEST_BUILD) {
+  document.title = "Jrids Controller Hub Test";
+  document.querySelector(".titlebar-brand span").textContent = document.title;
+  document.querySelector(".update-hint").textContent = "Private installer test. Update installs the bundled second test version and reopens the app. Your normal hub has separate settings. Remove this test using Windows Settings → Apps.";
+}
 
 function updateClock() {
   document.getElementById("clock").textContent = new Date().toLocaleTimeString([], {
