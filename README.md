@@ -85,9 +85,10 @@ You can also run `release/Jrids Controller Hub.exe` without installing.
 
 ## Build from source
 
-Needs [Git](https://git-scm.com/), [.NET 10 SDK](https://dotnet.microsoft.com/download), and [Inno Setup](https://jrsoftware.org/isinfo.php) for the installer.
+Needs [Git](https://git-scm.com/), [.NET 10 SDK](https://dotnet.microsoft.com/download), and PowerShell 7. The build script installs the pinned Velopack packaging tool.
 
 ```bat
-dotnet publish JridsControllerHub.csproj -c Release -o release
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\JridsControllerHub.iss
+pwsh -File installer/Build-Release.ps1
 ```
+
+Installer, portable ZIP and update packages are written to `dist-velopack/assets`.

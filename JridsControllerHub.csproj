@@ -10,17 +10,18 @@
     <RootNamespace>JridsControllerHub</RootNamespace>
     <Product>Jrids Controller Hub</Product>
     <AssemblyTitle>Jrids Controller Hub</AssemblyTitle>
-    <Version>1.0.22</Version>
+    <Version>1.0.23</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
+    <PublishSingleFile>false</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
+    <DefaultItemExcludes>$(DefaultItemExcludes);dist-*/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(VelopackTest)' == 'true'">
@@ -28,7 +29,10 @@
     <PublishSingleFile>false</PublishSingleFile>
     <Product>Jrids Controller Hub Test</Product>
   </PropertyGroup>
-  <ItemGroup Condition="'$(VelopackTest)' == 'true'">
+  <PropertyGroup Condition="'$(MigrationTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);MIGRATION_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
@@ -41,6 +45,7 @@
   <ItemGroup>
     <Compile Remove="jrids-controller-hub\**\*.cs" />
     <Compile Remove="tests\**\*.cs" />
+    <Compile Remove="installer\**\*.cs" />
   </ItemGroup>
 
   <ItemGroup>

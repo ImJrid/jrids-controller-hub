@@ -7,9 +7,14 @@ using Velopack.Sources;
 
 namespace JridsControllerHub;
 
-// Private installer trial. The production build neither links Velopack nor uses this feed.
+// Private installer trial. Production never uses this local test feed.
 internal static class PreviewDistribution
 {
+#if MIGRATION_TEST
+    internal const string Title = "Jrids Controller Hub Migration Test";
+#else
+    internal const string Title = "Jrids Controller Hub Test";
+#endif
     internal const string Channel = "win-preview";
     internal static string Version => Assembly.GetExecutingAssembly()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
@@ -19,6 +24,10 @@ internal static class PreviewDistribution
     {
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
+#if MIGRATION_TEST
+        if (args.Length == 0 && File.Exists(Path.Combine(HubProfile.Root, "migration-test.json")) && Version == "1.0.23-test.1")
+            SmokeMode = "--test-migration-verify";
+#endif
     }
 
     internal static string FeedDirectory => Path.Combine(HubProfile.Root, "Updates");
@@ -65,49 +74,6 @@ internal static class PreviewDistribution
 
 internal sealed partial class HubForm
 {
-    private readonly SemaphoreSlim _previewUpdateLock = new(1, 1);
-    private readonly CancellationTokenSource _previewLifetime = new();
-    private bool _previewRestarting;
-
-    private async Task CheckForPreviewUpdatesAsync(bool apply)
-    {
-        if (_previewRestarting) return;
-        await _previewUpdateLock.WaitAsync();
-        try
-        {
-            if (_previewRestarting || IsDisposed) return;
-            await Task.Run(PreviewDistribution.PrepareBundledFeed);
-            var manager = PreviewDistribution.CreateManager();
-            if (!manager.IsInstalled || manager.IsPortable)
-                throw new InvalidOperationException("Run the Jrids Controller Hub Test installer before testing updates.");
-            var update = await manager.CheckForUpdatesAsync();
-            var tag = update?.TargetFullRelease.Version.ToString() ?? PreviewDistribution.Version;
-            PostWebJson(new { type = "update-result", tag, newer = update != null, installing = apply && update != null });
-            if (!apply || update == null) return;
-
-            await manager.DownloadUpdatesAsync(update, cancelToken: _previewLifetime.Token);
-            if (IsDisposed || _previewLifetime.IsCancellationRequested) return;
-            var restartArgs = PreviewDistribution.IsSmokeTest
-                ? new[] { "--test-update-verify" } : Array.Empty<string>();
-            manager.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: true, restart: true, restartArgs: restartArgs);
-            _previewRestarting = true;
-            // Normal FormClosing stops LivePoll; disposing WebViews flushes preferences
-            // and releases files before Update.exe replaces this installation.
-            Close();
-        }
-        catch (Exception ex)
-        {
-            if (!IsDisposed && !_previewLifetime.IsCancellationRequested)
-                PostWebJson(new { type = "update-result", error = $"Test update failed: {ex.Message} Close and reopen the test app, then try Update again." });
-            if (PreviewDistribution.IsSmokeTest)
-            {
-                PreviewDistribution.WriteSmokeResult(new { ok = false, version = PreviewDistribution.Version, error = ex.ToString() });
-                Close();
-            }
-        }
-        finally { _previewUpdateLock.Release(); }
-    }
-
     // Exercises the actual WebView button and settings across a real installer update.
     // Only compiled into this private test edition, using a separate smoke profile.
     private async void RunPreviewSmokeTest(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -116,9 +82,22 @@ internal sealed partial class HubForm
         try
         {
             if (!e.IsSuccess) throw new InvalidOperationException($"WebView navigation failed: {e.WebErrorStatus}");
-            await _previewUpdateLock.WaitAsync();
-            _previewUpdateLock.Release();
-            if (PreviewDistribution.SmokeMode == "--test-update-smoke")
+            await _updateLock.WaitAsync();
+            _updateLock.Release();
+            if (PreviewDistribution.SmokeMode == "--test-migration-verify")
+            {
+                var state = await _webView.CoreWebView2.ExecuteScriptAsync("""
+                    localStorage.getItem('jrids-theme-color') === '#7c5cff' &&
+                    localStorage.getItem('jrids-bg-color') === '#121826' &&
+                    localStorage.getItem('jrids-test-sentinel') === 'preserve-across-update'
+                    """);
+                if (state != "true") throw new InvalidOperationException("Legacy WebView preferences did not survive migration.");
+                File.WriteAllText(Path.Combine(HubProfile.Root, "migration-first-run.json"),
+                    JsonSerializer.Serialize(new { ok = true, version = PreviewDistribution.Version }));
+                PreviewDistribution.WriteSmokeResult(new { ok = false, pending = true, migrated = true });
+                await _webView.CoreWebView2.ExecuteScriptAsync("document.getElementById('update-check').click();");
+            }
+            else if (PreviewDistribution.SmokeMode == "--test-update-smoke")
             {
                 PreviewDistribution.WriteSmokeResult(new { ok = false, pending = true, version = PreviewDistribution.Version });
                 await _webView.CoreWebView2.ExecuteScriptAsync("""
@@ -147,7 +126,7 @@ internal sealed partial class HubForm
                     && state.RootElement.GetProperty("background").GetString() == "#121826"
                     && state.RootElement.GetProperty("sentinel").GetString() == "preserve-across-update"
                     && state.RootElement.GetProperty("versionLabel").GetString() == "Version 1.0.23-test.2"
-                    && state.RootElement.GetProperty("title").GetString() == "Jrids Controller Hub Test"
+                    && state.RootElement.GetProperty("title").GetString() == PreviewDistribution.Title
                     && next == null;
                 PreviewDistribution.WriteSmokeResult(new { ok, version = PreviewDistribution.Version,
                     installedVersion = manager.CurrentVersion?.ToString(), nextUpdate = next?.TargetFullRelease.Version.ToString(),
@@ -162,12 +141,5 @@ internal sealed partial class HubForm
         }
     }
 
-    protected override void OnFormClosed(FormClosedEventArgs e)
-    {
-        _previewLifetime.Cancel();
-        _webView.Dispose();
-        _embedView.Dispose();
-        base.OnFormClosed(e);
-    }
 }
 #endif

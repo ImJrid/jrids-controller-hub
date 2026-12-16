@@ -1,0 +1,24 @@
+param([Parameter(Mandatory)][string]$AssetDirectory, [Parameter(Mandatory)][string]$Version)
+$ErrorActionPreference = 'Stop'
+$feed = Get-Content -LiteralPath (Join-Path $AssetDirectory 'releases.win.json') -Raw | ConvertFrom-Json
+if (@($feed.Assets).Count -ne 1) { throw 'Expected one full package in the initial stable feed.' }
+foreach ($asset in $feed.Assets) {
+    if ($asset.PackageId -ne 'ImJrid.ControllerHub' -or $asset.Version -ne $Version -or $asset.Type -ne 'Full') {
+        throw 'Unexpected stable package identity/version/type.'
+    }
+    if ([IO.Path]::GetFileName($asset.FileName) -ne $asset.FileName) { throw 'Invalid package filename.' }
+    $package = Join-Path $AssetDirectory $asset.FileName
+    if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $asset.SHA256) { throw 'Package hash mismatch.' }
+    if ((Get-Item -LiteralPath $package).Length -ne $asset.Size) { throw 'Package size mismatch.' }
+    $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $package))
+    try {
+        if ($zip.Entries | Where-Object { $_.FullName -like '*/test-feed/*' }) { throw 'Private test feed found in production package.' }
+        if (!($zip.Entries | Where-Object { $_.FullName -like '*/Velopack.dll' })) { throw 'Updater library missing.' }
+        if (!($zip.Entries | Where-Object { $_.FullName -like '*/wwwroot/app.js' })) { throw 'Hub UI missing.' }
+    }
+    finally { $zip.Dispose() }
+}
+foreach ($name in @('JridsControllerHubSetup.exe', "JridsControllerHub-$Version-portable.zip")) {
+    if (!(Test-Path -LiteralPath (Join-Path $AssetDirectory $name))) { throw "Missing release asset: $name" }
+}
+Write-Output 'PASS: stable identity, version, package checksum, packaged UI, no test feed, compatible installer and portable archive.'
