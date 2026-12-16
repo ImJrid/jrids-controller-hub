@@ -4,14 +4,18 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
+const production = process.argv.includes('--production');
+const buildInfo = production
+  ? { version: '1.0.24', test: false, design: false, title: 'Jrids Controller Hub' }
+  : { version: '1.0.24-design.3', test: true, design: true, title: 'Jrids Controller Hub Preview' };
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**/*', route => route.abort());
-  await page.addInitScript(() => {
-    window.jridsBuild = { version: '1.0.24-design.3', test: true, design: true, title: 'Jrids Controller Hub Preview' };
+  await page.addInitScript(buildInfo => {
+    window.jridsBuild = buildInfo;
     window.messages = [];
     window.bridgeHandlers = [];
     window.chrome = { webview: {
@@ -20,19 +24,23 @@ const { pathToFileURL } = require('node:url');
     } };
     window.testPads = [];
     navigator.getGamepads = () => window.testPads;
-  });
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  }, buildInfo);
+  await page.goto(pathToFileURL(path.resolve(process.env.HUB_UI_ROOT || '.', 'index.html')).href);
   await page.locator('#welcome-start').click();
   const deliver = frame => page.evaluate(frame => window.bridgeHandlers.forEach(fn => fn({ data: frame })), frame);
-  await deliver({ type: 'update-result', tag: '1.0.24-design.3', newer: false });
-  await page.waitForFunction(() => document.getElementById('home-update-status').textContent.includes('latest test'));
-  assert.equal(await page.locator('#home-version').textContent(), '1.0.24-design.3');
+  await deliver({ type: 'update-result', tag: buildInfo.version, newer: false });
+  const currentStatus = production ? "You're on the latest version." : "You're on the latest test version.";
+  await page.waitForFunction(status => document.getElementById('home-update-status').textContent === status, currentStatus);
+  assert.equal(await page.locator('#home-version').textContent(), buildInfo.version);
+  assert.equal(await page.locator('.titlebar-brand span').textContent(), buildInfo.title);
+  assert.equal(await page.locator('[data-design-preview]:visible').count(), production ? 0 : 2);
+  assert.equal((await page.locator('.update-hint').textContent()).includes('Design preview'), !production);
   assert.equal(await page.locator('.nav-btn').count(), 7);
   assert.equal(await page.evaluate(() => {
     const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
     return ids.length === new Set(ids).size;
   }), true, 'IDs must remain unique');
-  const screenshots = path.resolve('../design-preview-checks');
+  const screenshots = path.resolve(production ? '../production-ui-checks' : '../design-preview-checks');
   fs.mkdirSync(screenshots, { recursive: true });
   await page.screenshot({ path: path.join(screenshots, 'home.png') });
   await page.evaluate(() => {

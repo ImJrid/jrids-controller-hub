@@ -15,6 +15,16 @@ foreach ($asset in $feed.Assets) {
         if ($zip.Entries | Where-Object { $_.FullName -like '*/test-feed/*' }) { throw 'Private test feed found in production package.' }
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/Velopack.dll' })) { throw 'Updater library missing.' }
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/wwwroot/app.js' })) { throw 'Hub UI missing.' }
+        foreach ($relative in @('index.html', 'styles.css', 'app.js', 'dashboard.js', 'controller-art.js',
+            'assets/overview-controller.png', 'assets/overview-ps5.png', 'assets/overview-ps4.png', 'assets/overview-xbox.png')) {
+            $entry = $zip.GetEntry('lib/app/wwwroot/' + $relative)
+            if (!$entry) { throw "Missing dashboard asset: $relative" }
+            $stream = $entry.Open()
+            try { $packagedHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+            finally { $stream.Dispose() }
+            $source = Join-Path (Split-Path $PSScriptRoot -Parent) $relative
+            if ($packagedHash -ne (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) { throw "Stale dashboard asset: $relative" }
+        }
     }
     finally { $zip.Dispose() }
 }

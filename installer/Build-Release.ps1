@@ -17,7 +17,7 @@ try {
     $version = @($project.Project.PropertyGroup.Version | Where-Object { $_ })[0]
     $publish = Join-Path $OutputRoot 'app'
     $feed = Join-Path $OutputRoot 'assets'
-    dotnet publish JridsControllerHub.csproj -c Release -p:VelopackTest=false -p:MigrationTest=false -o $publish -v quiet
+    dotnet publish JridsControllerHub.csproj -c Release -p:DesignPreview=false -p:VelopackTest=false -p:MigrationTest=false -o $publish -v quiet
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
     & $Vpk pack --packId ImJrid.ControllerHub --packVersion $version --packDir $publish `
         --packTitle 'Jrids Controller Hub' --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `

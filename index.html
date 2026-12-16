@@ -63,19 +63,19 @@
           <button class="nav-btn" data-view="sellers" title="Controller shops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-2-5H5L3 9Zm2 0v11h14V9M9 20v-7h6v7"/></svg><span>Controller shops</span></button>
           <button class="nav-btn" data-view="changelog" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8M20 3v5h-5M12 7v5l3 2"/></svg><span>Updates</span></button>
           <button class="nav-btn nav-settings" data-view="settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 4 2 3 1 4 4 3 3-2 4-1 3-4-2-3-1-4-4-3Z"/></svg><span>Settings</span></button>
-          <div class="sidebar-foot"><span class="preview-tag">DESIGN PREVIEW</span><span>Made by Jrids</span></div>
+          <div class="sidebar-foot"><span class="preview-tag" data-design-preview hidden>DESIGN PREVIEW</span><span>Made by Jrids</span></div>
         </aside>
 
         <main class="content">
           <div class="workspace-bar"><span class="workspace-name">JRIDS / CONTROLLER HUB</span><span class="connection-chip" id="hub-connection" data-state="waiting"><i></i><span id="hub-connection-text">No controller detected</span></span></div>
           <section id="view-home" class="view active">
-            <div class="page-head"><div><p class="kicker">YOUR WORKSPACE</p><h1>Overview</h1><p class="page-subtitle">One place to tune, test and check your controller.</p></div><span class="preview-tag">Design preview</span></div>
+            <div class="page-head"><div><p class="kicker">YOUR WORKSPACE</p><h1>Overview</h1><p class="page-subtitle">One place to tune, test and check your controller.</p></div><span class="preview-tag" data-design-preview hidden>Design preview</span></div>
             <div class="overview-grid">
               <article class="controller-hero">
                 <div class="hero-copy"><p class="eyebrow">YOUR CONTROLLER</p><h2 id="home-controller-name">Let's get connected.</h2><p id="home-controller-detail">Plug in your controller and press a button to get started.</p><span class="connection-caption" id="home-controller-transport">USB timing is verified when you open LivePoll.</span><div class="launch-actions"><button class="launch-btn" data-view="jrids" type="button">Open tester <span aria-hidden="true">↗</span></button><button class="launch-btn alt" data-view="livepoll" type="button">Start LivePoll</button></div></div>
                 <div class="hero-controller"><img id="home-controller-image" src="assets/overview-controller.png" alt="" width="1536" height="1024" draggable="false"/><span id="home-controller-style">READY WHEN YOU ARE</span></div>
               </article>
-              <article class="overview-update"><div class="card-topline"><span class="eyebrow">HUB STATUS</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8M20 3v5h-5M12 7v5l3 2"/></svg></div><span class="version-display" id="home-version">Design preview</span><p id="home-update-status" role="status">Checking this test build…</p><button class="text-action" type="button" data-view="settings">Manage updates <span aria-hidden="true">↗</span></button></article>
+              <article class="overview-update"><div class="card-topline"><span class="eyebrow">HUB STATUS</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8M20 3v5h-5M12 7v5l3 2"/></svg></div><span class="version-display" id="home-version">1.0.24</span><p id="home-update-status" role="status">Checking for updates…</p><button class="text-action" type="button" data-view="settings">Manage updates <span aria-hidden="true">↗</span></button></article>
             </div>
             <div class="section-heading"><h2>Your tools</h2><span>Find the right test for your setup.</span></div>
             <div class="quick-grid">
@@ -163,7 +163,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.23</p>
+                  <p class="about-version" id="app-version">Version 1.0.24</p>
                 </div>
               </div>
               <div class="update-row">
@@ -434,7 +434,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.23 <span>Latest</span></div>
+                <div class="changelog-version">1.0.24 <span>Latest</span></div>
+                <h2>A new home for your controller</h2>
+                <p>A refreshed Overview brings your controller, tools and update status together. Front-facing PS5, PS4 and Xbox artwork follows the reported controller type. Unknown custom boards use a generic image. Existing themes, LivePoll, DeepPoll and board software remain available.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.23</div>
                 <h2>New installer and updates</h2>
                 <p>The hub now uses Velopack for installation and in-app updates. Existing installations can move over using Update while keeping their settings. The current layout, themes, LivePoll and DeepPoll are unchanged.</p>
               </article>
