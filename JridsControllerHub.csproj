@@ -32,6 +32,10 @@
   <PropertyGroup Condition="'$(MigrationTest)' == 'true'">
     <DefineConstants>$(DefineConstants);MIGRATION_TEST</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(DesignPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);DESIGN_PREVIEW;VELOPACK_TEST</DefineConstants>
+    <Product>Jrids Controller Hub Preview</Product>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
@@ -60,6 +64,10 @@
     <Content Include="app.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\app.js</TargetPath>
+    </Content>
+    <Content Include="dashboard.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\dashboard.js</TargetPath>
     </Content>
     <Content Include="assets\jrids-logo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

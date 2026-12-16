@@ -10,7 +10,9 @@ namespace JridsControllerHub;
 // Private installer trial. Production never uses this local test feed.
 internal static class PreviewDistribution
 {
-#if MIGRATION_TEST
+#if DESIGN_PREVIEW
+    internal const string Title = "Jrids Controller Hub Preview";
+#elif MIGRATION_TEST
     internal const string Title = "Jrids Controller Hub Migration Test";
 #else
     internal const string Title = "Jrids Controller Hub Test";

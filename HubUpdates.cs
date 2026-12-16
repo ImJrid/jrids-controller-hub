@@ -10,6 +10,11 @@ internal static class HubDistribution
     internal const string ReleasePage = Repository + "/releases/latest";
     internal static string Version => Assembly.GetExecutingAssembly()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+#if DESIGN_PREVIEW
+    internal static bool IsDesignPreview => true;
+#else
+    internal static bool IsDesignPreview => false;
+#endif
 #if VELOPACK_TEST
     internal static bool IsTest => true;
     internal static UpdateManager CreateManager() => PreviewDistribution.CreateManager();
@@ -34,6 +39,11 @@ internal sealed partial class HubForm
         try
         {
             if (_updateRestarting || IsDisposed || _updateLifetime.IsCancellationRequested) return;
+            if (HubDistribution.IsDesignPreview)
+            {
+                PostWebJson(new { type = "update-result", tag = HubDistribution.Version, newer = false });
+                return;
+            }
 #if VELOPACK_TEST
             await Task.Run(PreviewDistribution.PrepareBundledFeed);
 #endif

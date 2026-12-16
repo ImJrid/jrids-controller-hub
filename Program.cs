@@ -87,12 +87,13 @@ internal sealed partial class HubForm : Form
             Opacity = 0;
         }
 #endif
-        Width = 1360;
-        Height = 860;
+        var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Width = Math.Min(1360, workingArea.Width);
+        Height = Math.Min(860, workingArea.Height);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Color.FromArgb(11, 12, 14);
-        MinimumSize = new Size(980, 640);
+        MinimumSize = new Size(Math.Min(980, workingArea.Width), Math.Min(640, workingArea.Height));
         DoubleBuffered = true;
 
         var logoPath = Path.Combine(WebRoot, "assets", "jrids-logo.png");
@@ -207,7 +208,7 @@ internal sealed partial class HubForm : Form
             OpenExternal(args.Uri);
         };
 
-        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = HubDistribution.Version, test = HubDistribution.IsTest, title = Text });
+        var buildInfo = System.Text.Json.JsonSerializer.Serialize(new { version = HubDistribution.Version, test = HubDistribution.IsTest, design = HubDistribution.IsDesignPreview, title = Text });
         await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"window.jridsBuild = {buildInfo};");
 #if VELOPACK_TEST
         if (PreviewDistribution.IsSmokeTest)
@@ -641,8 +642,8 @@ internal sealed partial class HubForm : Form
             return;
         }
 
-        const int sidebarWidth = 92;
-        const int titlebarHeight = 42;
+        const int sidebarWidth = 196;
+        const int titlebarHeight = 48;
         const int configBarHeight = 46;
         const int statusbarHeight = 28;
         var contentWidth = Math.Max(0, ClientSize.Width - sidebarWidth);
