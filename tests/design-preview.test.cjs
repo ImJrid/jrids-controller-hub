@@ -11,7 +11,7 @@ const { pathToFileURL } = require('node:url');
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**/*', route => route.abort());
   await page.addInitScript(() => {
-    window.jridsBuild = { version: '1.0.24-design.2', test: true, design: true, title: 'Jrids Controller Hub Preview' };
+    window.jridsBuild = { version: '1.0.24-design.3', test: true, design: true, title: 'Jrids Controller Hub Preview' };
     window.messages = [];
     window.bridgeHandlers = [];
     window.chrome = { webview: {
@@ -24,9 +24,9 @@ const { pathToFileURL } = require('node:url');
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.locator('#welcome-start').click();
   const deliver = frame => page.evaluate(frame => window.bridgeHandlers.forEach(fn => fn({ data: frame })), frame);
-  await deliver({ type: 'update-result', tag: '1.0.24-design.2', newer: false });
+  await deliver({ type: 'update-result', tag: '1.0.24-design.3', newer: false });
   await page.waitForFunction(() => document.getElementById('home-update-status').textContent.includes('latest test'));
-  assert.equal(await page.locator('#home-version').textContent(), '1.0.24-design.2');
+  assert.equal(await page.locator('#home-version').textContent(), '1.0.24-design.3');
   assert.equal(await page.locator('.nav-btn').count(), 7);
   assert.equal(await page.evaluate(() => {
     const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
@@ -41,6 +41,41 @@ const { pathToFileURL } = require('node:url');
   });
   assert.equal(await page.locator('#home-controller-name').textContent(), '<Marius test controller>');
   assert.match(await page.locator('#home-controller-transport').textContent(), /unverified/);
+  const setPads = ids => page.evaluate(ids => {
+    window.testPads = ids.map((id, index) => id === null ? null : ({ id, index, connected: true, buttons: [], axes: [] }));
+    window.dispatchEvent(new Event('gamepadconnected'));
+  }, ids);
+  const checkArt = async family => {
+    await page.waitForFunction(family => {
+      const img = document.getElementById('home-controller-image');
+      return img.dataset.family === family && img.complete && img.naturalWidth > 0;
+    }, family);
+    const asset = family === 'generic' ? 'controller' : family;
+    assert.equal(await page.locator('#home-controller-image').getAttribute('src'), `assets/overview-${asset}.png`);
+  };
+  for (const [family, name] of [
+    ['ps5', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'],
+    ['ps4', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'],
+    ['xbox', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)']
+  ]) {
+    await setPads([name]);
+    await checkArt(family);
+    assert.equal(await page.locator('#home-controller-name').textContent(), name);
+    await page.screenshot({ path: path.join(screenshots, `home-${family}.png`) });
+  }
+  // Unknown selected pad must not borrow a second pad's known family.
+  await setPads(['Marius (Vendor: 1209 Product: 4b14)', 'DualSense Wireless Controller']);
+  await checkArt('generic');
+  assert.equal(await page.locator('#hub-connection-text').textContent(), '2 controllers connected');
+  await setPads([null, 'DualShock 4']);
+  await checkArt('ps4');
+  // Polling refresh also catches an identity change without a connect event.
+  await page.evaluate(() => { window.testPads[1].id = 'DualSense'; });
+  await checkArt('ps5');
+  await page.evaluate(() => { window.testPads[1].connected = false; });
+  await checkArt('generic');
+  assert.equal(await page.locator('#home-controller-style').textContent(), 'READY WHEN YOU ARE');
+  await setPads(['DualSense']);
   await page.locator('.nav-btn[data-view="software"]').click();
   assert.equal(await page.locator('#view-software .tile').count(), 4);
   await page.locator('#view-software [data-config-title="Firebird"]').click();
@@ -60,6 +95,13 @@ const { pathToFileURL } = require('node:url');
   assert.equal(await page.locator('#live-poll-badge').textContent(), 'Measuring');
   assert.equal(await page.locator('#live-poll-empty').isVisible(), false);
   assert.equal(await page.locator('#live-poll-axis text').first().textContent(), '10000');
+  // Verified selected USB identity wins even with a different known browser pad.
+  await checkArt('generic');
+  assert.equal(await page.locator('#home-controller-name').textContent(), 'Simulated USB controller');
+  await deliver({ type: 'live-poll-data', id: run, streams: [{ ...pad, key: 'USB\\VID_054C&PID_09CC\\TEST' }], gamepadsDetected: 1 });
+  await checkArt('ps4');
+  await deliver({ type: 'live-poll-data', id: run, streams: [pad], gamepadsDetected: 1 });
+  await checkArt('generic');
   await page.screenshot({ path: path.join(screenshots, 'livepoll-simulated.png') });
   await deliver({ type: 'live-poll-data', id: run, streams: [pad], lostEvents: 7, gamepadsDetected: 1 });
   assert.match(await page.locator('#live-poll-quality').textContent(), /7 ETW events lost/);
@@ -74,6 +116,7 @@ const { pathToFileURL } = require('node:url');
   assert.equal(await page.evaluate(() => window.messages.some(m => m.type === 'live-poll-stop')), true);
   await page.evaluate(() => { window.testPads = []; window.dispatchEvent(new Event('gamepaddisconnected')); });
   assert.equal(await page.locator('#hub-connection-text').textContent(), 'No controller detected');
+  await checkArt('generic');
   for (const width of [1360, 980]) {
     await page.setViewportSize({ width, height: width === 980 ? 640 : 860 });
     for (const view of ['home', 'software', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
@@ -91,5 +134,5 @@ const { pathToFileURL } = require('node:url');
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text').trim()), '#16181c');
   assert.deepEqual(errors, []);
   await browser.close();
-  console.log('Design UI passed: navigation, controller status, 8K frames, loss/admin errors, reconnect/stop, themes and 980–1360px layouts.');
+  console.log('Design UI passed: controller artwork swaps/selection/disconnect, navigation, 8K frames, loss/admin errors, reconnect/stop, themes and 980–1360px layouts.');
 })().catch(e => { console.error(e); process.exit(1); });

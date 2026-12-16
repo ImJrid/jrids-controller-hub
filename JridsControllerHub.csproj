@@ -69,6 +69,14 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\dashboard.js</TargetPath>
     </Content>
+    <Content Include="controller-art.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\controller-art.js</TargetPath>
+    </Content>
+    <Content Include="assets\overview-ps5.png;assets\overview-ps4.png;assets\overview-xbox.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\assets\%(Filename)%(Extension)</TargetPath>
+    </Content>
     <Content Include="assets\jrids-logo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\jrids-logo.png</TargetPath>

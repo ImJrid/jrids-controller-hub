@@ -9,6 +9,17 @@
     const verified = livePollRun && livePollAvailable.find(s => s.key === livePollChoice && s.verified);
     const connected = Boolean(verified || pads.length);
     const name = verified?.label || pads[0]?.id;
+    // Use the same controller as the name above. Never borrow a recognisable
+    // family from another pad when the selected USB controller is unknown.
+    const family = ControllerArt.classify(verified ? verified.key : pads[0]?.id);
+    const art = ControllerArt.artwork[family];
+    const illustration = document.getElementById('home-controller-image');
+    if (illustration.getAttribute('src') !== art.src) illustration.src = art.src;
+    illustration.dataset.family = family;
+    text('home-controller-style', connected ? art.label : 'READY WHEN YOU ARE');
+    document.getElementById('home-controller-style').title = !connected ? '' : family === 'generic'
+      ? 'The controller does not report a recognised shell type. A generic illustration is shown.'
+      : 'Illustration follows the reported controller type. Custom shells and emulated controllers may look different.';
     document.getElementById('hub-connection').dataset.state = connected ? 'connected' : 'waiting';
     text('hub-connection-text', verified ? 'USB controller verified' : pads.length > 1
       ? `${pads.length} controllers connected` : connected ? 'Controller connected' : 'No controller detected');
