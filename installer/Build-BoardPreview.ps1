@@ -1,6 +1,8 @@
 param(
     [string]$OutputRoot = (Join-Path $PSScriptRoot ('../../board-preview-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
-    [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe')
+    [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe'),
+    [ValidatePattern('^\d+\.\d+\.\d+-[a-z]+\.\d+$')]
+    [string]$Version = '1.0.25-board.1'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -12,9 +14,9 @@ Push-Location $repo
 try {
     $publish = Join-Path $OutputRoot 'app'
     $assets = Join-Path $OutputRoot 'assets'
-    dotnet publish JridsControllerHub.csproj -c Release -p:BoardPreview=true -p:DesignPreview=false -p:VelopackTest=true -p:MigrationTest=false -p:Version=1.0.25-board.1 -o $publish -v quiet
+    dotnet publish JridsControllerHub.csproj -c Release -p:BoardPreview=true -p:DesignPreview=false -p:VelopackTest=true -p:MigrationTest=false "-p:Version=$Version" -o $publish -v quiet
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
-    & $Vpk pack --packId ImJrid.ControllerHub.BoardPreview --packVersion 1.0.25-board.1 --packDir $publish `
+    & $Vpk pack --packId ImJrid.ControllerHub.BoardPreview --packVersion $Version --packDir $publish `
         --packTitle 'Jrids Controller Hub Board Preview' --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `
         --icon assets/jrids.ico --framework webview2 --channel win-board --runtime win-x64 `
         --outputDir $assets --delta None --yes --skip-updates --legacyConsole

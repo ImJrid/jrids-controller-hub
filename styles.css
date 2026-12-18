@@ -1953,14 +1953,19 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
 .quick-title b { color: var(--muted); font-weight: 400; }
 .quick-title + span { font-size: 12px; line-height: 1.65; color: var(--muted); margin: 9px 0 16px; max-width: 260px; }
 .quick-card small { font-size: 8px; letter-spacing: .12em; color: var(--muted); margin-top: auto; }
-.software-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.software-shortcuts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .software-shortcuts button { display: flex; align-items: center; gap: 11px; padding: 16px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); cursor: pointer; font-size: 11px; }
 .software-shortcuts button:hover { border-color: var(--accent); }
 .software-shortcuts img { width: 24px; height: 24px; object-fit: contain; }
 .software-shortcuts b { margin-left: auto; color: var(--muted); font-weight: 400; }
 .marius-mark { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid #c9a227; color: #c9a227; font-weight: 700; }
 .software-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.software-grid .tile { min-height: 170px; }
+.software-grid .tile { min-height: 170px; color: #e8eaed; --muted: #a3abb7; }
+.software-grid .cluck-hub { grid-column: 1 / -1; min-height: 104px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 18px; }
+.cluck-hub .tile-glow { background: #41bda9; opacity: .24; right: -35px; bottom: -98px; }
+.cluck-hub .tile-icon { flex-shrink: 0; }
+.cluck-hub .tile-copy p { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; line-height: 1.5; }
+.cluck-hub .tile-copy strong { color: #e8eaed; font-weight: 600; }
 .settings-card, .launch-card, .ht-card, .usb-poll-card { border-radius: 12px; }
 .live-poll-card { padding: 22px; gap: 13px; margin-top: 0; }
 .live-poll-toolbar { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -2006,7 +2011,9 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
   .overview-grid { grid-template-columns: minmax(0, 1.8fr) minmax(195px, 1fr); }
   .controller-hero { padding: 23px; }
   .quick-card { padding: 17px; }
-  .software-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .software-shortcuts { gap: 8px; }
+  .software-shortcuts button { padding: 14px 10px; gap: 7px; }
+  .cluck-hub .tile-copy p { flex-direction: column; gap: 1px; }
   .live-poll-card { padding: 18px; }
   .live-poll-stats .poll-stat { padding: 12px 9px; }
   .live-poll-stats .poll-stat strong { font-size: 14px; }
