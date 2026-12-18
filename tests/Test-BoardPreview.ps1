@@ -1,15 +1,29 @@
 param(
     [Parameter(Mandatory)][string]$BuildDirectory,
     [Parameter(Mandatory, ParameterSetName='Board')][ValidateSet('Marius', 'Suiovoi', 'Hyperstrike')][string]$ExpectedBoard,
-    [Parameter(Mandatory, ParameterSetName='Cluck')][switch]$CluckHub
+    [Parameter(Mandatory, ParameterSetName='Cluck')][switch]$CluckHub,
+    [Parameter(ParameterSetName='Cluck')][switch]$DesignPreview
 )
 $ErrorActionPreference = 'Stop'
 $build = (Resolve-Path -LiteralPath $BuildDirectory).Path
 $install = Join-Path $build 'smoke-install'
 $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubBoardPreviewSmoke'
 if ($CluckHub) { $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubCluckSmoke' }
+$packageId = 'ImJrid.ControllerHub.BoardPreview'
+$channel = 'win-board'
+$title = 'Jrids Controller Hub Board Preview'
+$setupName = 'JridsControllerHubBoardPreviewSetup.exe'
+$version = if ($CluckHub) { '1.0.26-cluck.1' } else { '1.0.25-board.1' }
+if ($DesignPreview) {
+    $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubDesignPreviewSmoke'
+    $packageId = 'ImJrid.ControllerHub.DesignPreview'
+    $channel = 'win-design'
+    $title = 'Jrids Controller Hub Preview'
+    $setupName = 'JridsControllerHubDesignPreviewSetup.exe'
+    $version = '1.0.26-design.1'
+}
 $resultPath = Join-Path $profile 'smoke-result.json'
-$testKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ImJrid.ControllerHub.BoardPreview'
+$testKey = Join-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' $packageId
 function Get-StableInstallState {
     @('HKCU:\', 'HKLM:\') | ForEach-Object {
         foreach ($name in @('ImJrid.ControllerHub', '{8F3C2A91-4B6E-4D1A-9C7F-2E5A8B0D1C44}_is1')) {
@@ -25,18 +39,17 @@ function Get-StableInstallState {
     } | ConvertTo-Json -Compress
 }
 if (Test-Path -LiteralPath $install) { throw 'Use a fresh smoke installation directory.' }
-if (Test-Path -LiteralPath $testKey) { throw 'Board preview is already installed. Do not replace a user installation with this test.' }
+if (Test-Path -LiteralPath $testKey) { throw 'Preview is already installed. Do not replace a user installation with this test.' }
 if (!$CluckHub -and (Test-Path -LiteralPath $resultPath)) { throw 'Archive the previous smoke result before another run.' }
-$asset = (Get-Content -LiteralPath (Join-Path $build 'assets/releases.win-board.json') -Raw | ConvertFrom-Json).Assets
-$version = if ($CluckHub) { '1.0.26-cluck.1' } else { '1.0.25-board.1' }
-if (@($asset).Count -ne 1 -or $asset.PackageId -ne 'ImJrid.ControllerHub.BoardPreview' -or $asset.Version -ne $version) { throw 'Wrong package identity.' }
+$asset = (Get-Content -LiteralPath (Join-Path $build "assets/releases.$channel.json") -Raw | ConvertFrom-Json).Assets
+if (@($asset).Count -ne 1 -or $asset.PackageId -ne $packageId -or $asset.Version -ne $version) { throw 'Wrong package identity.' }
 if ([IO.Path]::GetFileName($asset.FileName) -ne $asset.FileName) { throw 'Invalid package filename.' }
 $package = Join-Path $build ('assets/' + $asset.FileName)
 if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne $asset.SHA256 -or (Get-Item -LiteralPath $package).Length -ne $asset.Size) { throw 'Package checksum mismatch.' }
 $before = Get-StableInstallState
 $application = $null
 try {
-    $setup = Join-Path $build 'JridsControllerHubBoardPreviewSetup.exe'
+    $setup = Join-Path $build $setupName
     $arguments = '--silent --installto "{0}" --log "{1}"' -f $install, (Join-Path $build 'smoke-setup.log')
     $process = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000) -or $process.ExitCode) { throw 'Preview installer failed or timed out.' }
@@ -56,7 +69,7 @@ try {
         throw "Physical board did not reach the packaged dashboard: $($result | ConvertTo-Json -Depth 5 -Compress)"
     }
     $entry = Get-ItemProperty -LiteralPath $testKey
-    if ($entry.DisplayName -ne 'Jrids Controller Hub Board Preview' -or $entry.DisplayVersion -ne $version.Split('-')[0]) { throw 'Wrong preview registration.' }
+    if ($entry.DisplayName -ne $title -or $entry.DisplayVersion -ne $version.Split('-')[0]) { throw 'Wrong preview registration.' }
     if ((Get-StableInstallState) -ne $before) { throw 'Production installation changed.' }
     Write-Output 'PASS: package checksum, isolated installer and installed preview version.'
     if (!$CluckHub) { Write-Output "PASS: physical $ExpectedBoard identity reached the dashboard and setup shortcut." }

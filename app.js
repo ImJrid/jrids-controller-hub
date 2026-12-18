@@ -86,6 +86,7 @@ function applyTheme(hex) {
   const [r, g, b] = hexToRgb(color);
   const root = document.documentElement;
   root.style.setProperty("--accent", color);
+  root.style.setProperty("--on-accent", luminance([r, g, b]) > .35 ? "#111419" : "#fff");
   root.style.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
   root.style.setProperty("--glow", `rgba(${r}, ${g}, ${b}, 0.28)`);
   localStorage.setItem(THEME_KEY, color);
@@ -110,6 +111,7 @@ function applyBackground(hex, { keepPhoto = false } = {}) {
   root.style.setProperty("--panel", panel);
   root.style.setProperty("--line", line);
   root.style.setProperty("--text", light ? "#16181c" : "#e8eaed");
+  root.dataset.theme = light ? "light" : "dark";
   root.style.setProperty("--muted", light ? "#5b616a" : "#8b919a");
   localStorage.setItem(BG_KEY, color);
   document.querySelectorAll("#bg-color, #bg-color-settings").forEach((input) => {
@@ -217,17 +219,16 @@ function renderLaunchView(id) {
   const tool = TOOLS[id];
   const el = document.getElementById(`view-${id}`);
   const art = tool.logo
-    ? `<img class="${tool.logoClass}" src="${tool.logo}" alt="${tool.title}" />`
-    : `<span>${tool.title.slice(0, 2).toUpperCase()}</span>`;
+    ? `<img class="${tool.logoClass}" src="${tool.logo}" alt=""/>`
+    : '<span class="marius-mark">M</span>';
   el.innerHTML = `
     <div class="page-head">
-      <div>
-        <p class="kicker">${tool.kicker}</p>
-        <h1>${tool.title}</h1>
-      </div>
+      <div><p class="kicker">Software / ${tool.kicker}</p><h1>${tool.title}</h1></div>
+      <button class="launch-btn alt" data-view="software" type="button">← Software</button>
     </div>
     <div class="launch-card">
       <div class="launch-copy">
+        <h2>Controller setup</h2>
         <p>${tool.blurb}</p>
         <div class="launch-actions">
           <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}">${id === "marius" ? "Launch Setup" : "Open config"}</button>
@@ -249,6 +250,33 @@ function renderLaunchView(id) {
 }
 
 Object.keys(TOOLS).forEach(renderLaunchView);
+
+// Derive filter choices from the board names already shown on each shop.
+const shopFilters = document.querySelector(".shop-filters");
+const shops = [...document.querySelectorAll(".seller-card")].map(card => ({
+  card,
+  boards: [...card.querySelectorAll(".board-tag")].map(tag => tag.textContent.trim())
+}));
+for (const board of new Set(shops.flatMap(shop => shop.boards))) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = board;
+  button.dataset.board = board;
+  button.setAttribute("aria-pressed", "false");
+  shopFilters.append(button);
+}
+function filterShops(choice) {
+  const board = choice.dataset.board;
+  for (const button of shopFilters.children) button.setAttribute("aria-pressed", String(button === choice));
+  for (const shop of shops) shop.card.hidden = Boolean(board && !shop.boards.includes(board));
+  const count = shops.filter(shop => !shop.card.hidden).length;
+  document.querySelector(".shop-count").textContent = `${count} ${count === 1 ? "shop" : "shops"}`;
+}
+shopFilters.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (button) filterShops(button);
+});
+filterShops(shopFilters.firstElementChild);
 
 const settingsSwatches = document.getElementById("settings-swatches");
 if (settingsSwatches) {
@@ -818,8 +846,6 @@ let testCircularity = false;
 const traces = { left: {}, right: {} };
 
 const ANGLE_STEP = Math.PI / 16;
-const MOCK_PAD = { id: "", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
-
 function detectFamily(pad) {
   const id = (pad?.id || "").toLowerCase();
   if (/playstation|dualsense|dualshock|054c/.test(id)) return "ps";
@@ -833,12 +859,12 @@ function btnVal(pad, i) {
 }
 
 function testerDark() {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return document.documentElement.dataset.theme !== "light";
 }
 
 function ink(v) {
   const a = Math.max(0, Math.min(1, v));
-  return testerDark() ? `rgba(242, 244, 247, ${a})` : `rgba(0, 0, 0, ${a})`;
+  return `rgba(var(--accent-rgb), ${a})`;
 }
 
 function controllerSvg() {
@@ -924,10 +950,6 @@ function connectedPad() {
   return [...(navigator.getGamepads?.() || [])].find(Boolean) || null;
 }
 
-function emptyArt() {
-  return `<div class="ht-empty">${controllerSvg()}<p>Connect your gamepad and press buttons to begin...</p></div>`;
-}
-
 function hypot(x, y) {
   return Math.sqrt(x * x + y * y);
 }
@@ -964,13 +986,13 @@ function applyUsbPoll(data) {
   if (!graph) return;
   if (data.type === "usb-poll-progress") {
     graph.innerHTML =
-      `<p class="poll-empty">Capturing USB interrupts</p><p class="poll-status">Allow admin if asked. Leave the pad plugged in — you do not need to move the sticks.</p>`;
+      `<div class="deep-empty"><span class="capture-badge" data-state="live">Capturing</span><p class="poll-empty">Measuring USB timing</p><p class="poll-status">Allow the administrator prompt if asked. Keep your controller connected.</p></div>`;
     if (btn) btn.disabled = true;
     return;
   }
   if (btn) btn.disabled = false;
   if (data.error) {
-    graph.innerHTML = `<p class="poll-empty">Capture failed</p><p class="poll-status">${escapeHtml(data.error)}</p>`;
+    graph.innerHTML = `<div class="deep-empty"><p class="poll-empty">Capture failed</p><p class="poll-status">${escapeHtml(data.error)}</p></div>`;
     return;
   }
   const buckets = data.buckets || [];
@@ -999,7 +1021,7 @@ function applyUsbPoll(data) {
 
 function ensureConnectedUi(pad) {
   const family = detectFamily(pad);
-  const key = `${pad.index}:${family}:${pad.axes.length}:${pad.buttons.length}`;
+  const key = `${pad.index}:${pad.id}:${family}:${pad.axes.length}:${pad.buttons.length}`;
   if (uiKey === key) return;
   uiKey = key;
   traces.left = {};
@@ -1008,21 +1030,34 @@ function ensureConnectedUi(pad) {
   const name = padTitle(pad.id);
   htBody.innerHTML = `
     <div class="ht-connected">
-      <div class="ht-main">
-        <h2 class="ht-name">${name.big}</h2>
-        ${name.small ? `<p class="ht-sub">${name.small}</p>` : ""}
-        <div class="ht-stats">
-          <span>INDEX <b id="ht-index">${pad.index}</b></span>
-          <span>CONNECTED <b>Yes</b></span>
-          <span>MAPPING <b id="ht-map"></b></span>
-          <span>TIMESTAMP <b id="ht-time"></b></span>
-          <span>VIBRATION <b>${vibrate}</b></span>
+      <section class="ht-overview">
+        <div>
+          <p class="eyebrow">Active controller</p>
+          <h2 class="ht-name">${escapeHtml(name.big)}</h2>
+          ${name.small ? `<p class="ht-sub">${escapeHtml(name.small)}</p>` : ""}
         </div>
-        <div class="ht-buttons" id="ht-buttons"></div>
-        <div class="circ-panel">
+        <div class="ht-stats">
+          <span>Index<b id="ht-index">${pad.index}</b></span>
+          <span>Mapping<b id="ht-map"></b></span>
+          <span>Timestamp<b id="ht-time"></b></span>
+          <span>Vibration<b>${vibrate}</b></span>
+        </div>
+      </section>
+      <div class="input-grid">
+        <div class="ht-main">
+          <div class="input-title"><h3>Input monitor</h3>
+            <button id="rumble-btn" class="launch-btn alt" type="button" ${vibrate === "Yes" ? "" : "disabled"}>Vibrate · 1 s</button>
+          </div>
+          ${controllerSvg()}
+        </div>
+        <div class="stick-lab">
+          <div class="input-title"><h3>Analog sticks</h3>
+            <button class="launch-btn alt" id="circ-toggle" aria-pressed="${testCircularity}" type="button">${testCircularity ? "Stop test" : "Test circularity"}</button>
+          </div>
+          <div class="circ-panel">
           <div class="circ-col">
             <div class="circ-meta">
-              <h4>L STICK</h4>
+              <h4>Left stick</h4>
               <div class="circ-axes">
                 <div>AXIS 0: <span id="l-ax0">0.00000</span></div>
                 <div>AXIS 1: <span id="l-ax1">0.00000</span></div>
@@ -1035,7 +1070,7 @@ function ensureConnectedUi(pad) {
           </div>
           <div class="circ-col">
             <div class="circ-meta">
-              <h4>R STICK</h4>
+              <h4>Right stick</h4>
               <div class="circ-axes">
                 <div>AXIS 2: <span id="r-ax0">0.00000</span></div>
                 <div>AXIS 3: <span id="r-ax1">0.00000</span></div>
@@ -1047,19 +1082,21 @@ function ensureConnectedUi(pad) {
             </div>
           </div>
         </div>
-        <div class="ht-axes" id="ht-axes"></div>
-        <div class="ht-controls">
-          <button class="circ-btn${testCircularity ? " on" : ""}" id="circ-toggle" type="button">Test Circularity</button>
-          <span class="circ-help">Spin joysticks slowly to test</span>
-          <button id="rumble-btn" type="button">Vibration, 1 sec</button>
+        <p class="circ-help">Rotate each stick slowly around the outer edge during the test.</p>
+          <div class="ht-axes" id="ht-axes"></div>
         </div>
       </div>
-      ${controllerSvg()}
+      <div class="button-monitor">
+        <h3>Button pressure</h3>
+        <div class="ht-buttons" id="ht-buttons"></div>
+      </div>
     </div>`;
 
   document.getElementById("circ-toggle").addEventListener("click", () => {
     testCircularity = !testCircularity;
-    document.getElementById("circ-toggle").classList.toggle("on", testCircularity);
+    const toggle = document.getElementById("circ-toggle");
+    toggle.setAttribute("aria-pressed", String(testCircularity));
+    toggle.textContent = testCircularity ? "Stop test" : "Test circularity";
     traces.left = {};
     traces.right = {};
   });
@@ -1139,21 +1176,20 @@ function renderTester() {
 
   if (!pad) {
     statusDot.classList.remove("live");
-    statusText.textContent = "Connect your gamepad and press buttons to begin...";
     if (uiKey !== "empty") {
+      statusText.textContent = "Waiting for input";
       uiKey = "empty";
-      htBody.innerHTML = emptyArt();
+      htBody.replaceChildren(document.getElementById("tester-waiting").content.cloneNode(true));
     }
-    paintController(MOCK_PAD);
     return;
   }
 
   statusDot.classList.add("live");
-  statusText.textContent = pad.id;
+  if (statusText.textContent !== "Input active") statusText.textContent = "Input active";
   ensureConnectedUi(pad);
 
   document.getElementById("ht-map").textContent = pad.mapping || "none";
-  document.getElementById("ht-time").textContent = Number(pad.timestamp).toFixed(5);
+  document.getElementById("ht-time").textContent = Number.isFinite(pad.timestamp) ? `${pad.timestamp.toFixed(5)} ms` : "—";
 
   pad.axes.forEach((axis, i) => {
     const fill = document.getElementById(`axis-fill-${i}`);

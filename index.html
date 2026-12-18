@@ -93,69 +93,43 @@
             </div>
           </section>
           <section id="view-software" class="view">
-            <div class="page-head"><div><p class="kicker">BOARD CONFIGURATION</p><h1>Software</h1><p class="page-subtitle">Your board's tools, together in one place.</p></div></div>
-            <div class="tile-grid software-grid">
-              <button class="tile" data-config-url="https://hs2.evua.cc/connect" data-config-title="Hyperstrike">
-                <div class="tile-glow hyper"></div>
-                <div class="tile-icon hyper">
-                  <img class="logo-lift" src="assets/hyperstrike-logo.png" alt="Hyperstrike logo" />
-                </div>
-                <div class="tile-copy">
-                  <h2>Hyperstrike</h2>
-                  <p>Launch Hyperstrike connect</p>
-                </div>
-                <span class="tile-arrow">Open</span>
+            <div class="page-head">
+              <div><p class="kicker">Controller setup</p><h1>Software</h1><p class="page-subtitle">Choose your controller’s setup tool.</p></div>
+            </div>
+            <div class="section-heading"><h2>Board software</h2></div>
+            <div class="software-grid">
+              <button class="tile" type="button" data-config-url="https://hs2.evua.cc/connect" data-config-title="Hyperstrike">
+                <span class="tile-icon"><img class="logo-lift" src="assets/hyperstrike-logo.png" alt=""/></span>
+                <span class="tile-copy"><strong>Hyperstrike</strong><span>Open the Hyperstrike configurator.</span></span>
+                <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
-
-              <button class="tile" data-config-url="https://bzl-web.com/tool/firebird/" data-config-title="Firebird">
-                <div class="tile-glow fire"></div>
-                <div class="tile-icon fire">
-                  <img src="assets/firebird-logo.png" alt="Firebird logo" />
-                </div>
-                <div class="tile-copy">
-                  <h2>Firebird</h2>
-                  <p>Open Firebird setup tool</p>
-                </div>
-                <span class="tile-arrow">Open</span>
+              <button class="tile" type="button" data-config-url="https://bzl-web.com/tool/firebird/" data-config-title="Firebird">
+                <span class="tile-icon"><img src="assets/firebird-logo.png" alt=""/></span>
+                <span class="tile-copy"><strong>Firebird</strong><span>Adjust your Firebird board settings.</span></span>
+                <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
-
-              <button class="tile" data-config-url="https://sy2.suiovoi.cc/" data-config-title="Suiovoi">
-                <div class="tile-glow sui"></div>
-                <div class="tile-icon sui">
-                  <img src="assets/suiovoi-logo.png" alt="Suiovoi logo" />
-                </div>
-                <div class="tile-copy">
-                  <h2>Suiovoi</h2>
-                  <p>Open Suiovoi setup portal</p>
-                </div>
-                <span class="tile-arrow">Open</span>
+              <button class="tile" type="button" data-config-url="https://sy2.suiovoi.cc/" data-config-title="Suiovoi">
+                <span class="tile-icon"><img src="assets/suiovoi-logo.png" alt=""/></span>
+                <span class="tile-copy"><strong>Suiovoi</strong><span>Open the web driver and USB tools.</span></span>
+                <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
-
-              <button class="tile" data-view="marius">
-                <div class="tile-glow mar"></div>
-                <div class="tile-icon mar">
-                  <svg viewBox="0 0 48 48" fill="none">
-                    <path d="M10 38V16l14-8 14 8v22" stroke="#c9a227" stroke-width="4" />
-                    <path d="M18 38v-12h12v12" stroke="#c9a227" stroke-width="4" />
-                  </svg>
-                </div>
-                <div class="tile-copy">
-                  <h2>Marius</h2>
-                  <p>Choose Marius Setup or seiðr</p>
-                </div>
-                <span class="tile-arrow">Open</span>
-              </button>
-
-              <button class="tile cluck-hub" type="button" data-config-url="https://gs.evua.cc/#/connect" data-config-title="Cluck Hub">
-                <div class="tile-glow"></div>
-                <div class="tile-icon"><img src="assets/cluck-hub.svg" alt="" /></div>
-                <div class="tile-copy">
-                  <h2>Cluck Hub</h2>
-                  <p><span><strong>GameSir</strong> G7 Pro 8K &amp; Tarantula 8K</span> <span><strong>Leadjoy</strong> Xeno Plus &amp; Saber Plus</span> <span><strong>Razer</strong> Wolverine V4 Pro &amp; V4 Tournament Edition</span></p>
-                </div>
-                <span class="tile-arrow">Open</span>
+              <button class="tile" type="button" data-view="marius">
+                <span class="tile-icon"><span class="marius-mark">M</span></span>
+                <span class="tile-copy"><strong>Marius</strong><span>Choose Marius Setup or seiðr.</span></span>
+                <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
             </div>
+            <div class="section-heading"><h2>Multi-brand software</h2></div>
+            <button class="tile cluck-hub" type="button" data-config-url="https://gs.evua.cc/#/connect" data-config-title="Cluck Hub">
+              <span class="tile-icon"><img src="assets/cluck-hub.svg" alt=""/></span>
+              <span class="tile-copy"><strong>Cluck Hub</strong><span>Configure a supported controller over USB.</span></span>
+              <span class="open-action">Open <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+              <span class="supported-models">
+                <span><strong>GameSir</strong>G7 Pro 8K &amp; Tarantula 8K</span>
+                <span><strong>Leadjoy</strong>Xeno Plus &amp; Saber Plus</span>
+                <span><strong>Razer</strong>Wolverine V4 Pro &amp; V4 Tournament Edition</span>
+              </span>
+            </button>
           </section>
 
           <section id="view-hyperstrike" class="view"></section>
@@ -164,13 +138,10 @@
           <section id="view-marius" class="view"></section>
           <section id="view-settings" class="view">
             <div class="page-head">
-              <div>
-                <p class="kicker">Preferences</p>
-                <h1>Settings</h1>
-              </div>
+              <div><p class="kicker">Preferences</p><h1>Settings</h1><p class="page-subtitle">Personalize your workspace and manage Hub updates.</p></div>
             </div>
-            <div class="settings-card">
-              <h2>App info</h2>
+            <div class="preferences">
+            <div class="settings-card app-info">
               <div class="about-brand">
                 <img src="assets/jrids-logo.png" alt="Jrids" />
                 <div>
@@ -201,8 +172,8 @@
               </div>
             </div>
             <div class="settings-card">
-              <h2>Theme color</h2>
-              <p>Pick an accent for buttons, highlights, and glows. Your choice is saved on this PC.</p>
+              <h2>Accent color</h2>
+              <p>Choose a highlight for buttons, graphs and active tools.</p>
               <div class="theme-grid" id="settings-swatches"></div>
               <label class="custom-row">
                 Custom accent
@@ -226,6 +197,7 @@
               </div>
               <p class="bg-photo-status" id="bg-photo-status"></p>
             </div>
+            </div>
             <div class="settings-card legal-card">
               <h2>Legal notice</h2>
               <p class="legal-lead">You have no right to sell this app.</p>
@@ -238,67 +210,81 @@
 
           <section id="view-jrids" class="view">
             <div class="page-head">
-              <div class="page-head-row">
-                <img class="page-logo" src="assets/jrids-logo.png" alt="Jrids" />
-                <div>
-                  <p class="kicker">Gamepad Tester</p>
-                  <h1>Controller tester</h1>
+              <div><p class="kicker">Input diagnostics</p><h1>Controller tester</h1>
+                <p class="page-subtitle">Check button presses, trigger travel and stick movement.</p></div>
+              <span class="head-meta"><i class="status-dot" id="pad-status-dot"></i><span id="pad-status-text">Waiting for input</span></span>
+            </div>
+            <div class="ht-body" id="ht-body"></div>
+            <template id="tester-waiting">
+              <article class="controller-hero tester-start">
+                <div class="hero-copy"><p class="eyebrow">Input monitor</p><h2>Press a button to begin</h2>
+                  <p>Connect your controller and press a button while this window is active. Your inputs will appear here.</p>
+                  <div class="launch-actions"><button class="launch-btn alt" data-view="software" type="button">Open software <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
                 </div>
+                <div class="hero-controller"><img src="assets/overview-controller.png" alt="" width="1536" height="1024"/></div>
+              </article>
+              <div class="section-heading"><h2>What you can test</h2></div>
+              <div class="quick-grid tester-guide">
+                <article><span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10c3 0 6 12 3 13-2 1-4-4-5-4H9c-1 0-3 5-5 4C1 19 4 7 7 7Z M7 10v4m-2-2h4m6 1h.1m2-2h.1"/></svg></span><h3>Button response</h3><p>Press a button or squeeze a trigger to see its input level.</p></article>
+                <article><span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 1v5m0 12v5M1 12h5m12 0h5M10 12h4m-2-2v4"/></svg></span><h3>Stick movement</h3><p>Check the center position, then rotate each stick to test circularity.</p></article>
+                <article><span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-8z"/></svg></span><h3>Vibration</h3><p>Run a one-second rumble test on supported controllers.</p></article>
               </div>
-              <div class="head-meta">
-                <span class="status-dot" id="pad-status-dot"></span>
-                <span id="pad-status-text">Connect your gamepad and press buttons to begin...</span>
-              </div>
-            </div>
-
-            <div class="ht-card">
-              <div class="ht-body" id="ht-body"></div>
-            </div>
+            </template>
           </section>
 
           <section id="view-usbpoll" class="view">
             <div class="page-head">
-              <div><p class="kicker">Controller diagnostics</p><h1>Polling</h1></div>
+              <div><p class="kicker">USB diagnostics</p><h1>Polling</h1><p class="page-subtitle">Choose how to measure your controller’s USB timing.</p></div>
             </div>
-            <div class="launch-card poll-chooser">
-              <div class="launch-copy">
-                <p>Choose your polling rate checker.</p>
-                <div class="launch-actions poll-choice-actions">
-                  <button class="launch-btn" type="button" data-view="deeppoll">DeepPoll</button>
-                  <button class="launch-btn" type="button" data-view="livepoll">LivePoll</button>
-                </div>
-                <p class="poll-hint">DeepPoll: original eight-second kernel USB benchmark.<br>LivePoll: continuously rolling USB transfer timing and statistics.</p>
-              </div>
-              <div class="launch-art"><span>Hz</span></div>
+            <div class="poll-modes">
+              <button class="mode-option accent-card" type="button" data-view="livepoll">
+                <span class="card-topline"><span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg></span><span class="eyebrow">Continuous</span></span>
+                <strong>LivePoll</strong>
+                <span>Watch the rate, jitter and timing changes as you play. The graph shows the last 30 seconds.</span>
+                <svg class="mode-illustration" aria-hidden="true" viewBox="0 0 420 76" preserveAspectRatio="none" fill="none">
+                  <path d="M0 42H40l7-7 8 7h27l9 10 12-32 10 22h43l9-8 8 8h31l9 22 12-54 10 32h38l7-7 8 7h35l8 13 12-34 10 21h67"/>
+                </svg>
+                <span class="mode-action">Start LivePoll <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+              </button>
+              <button class="mode-option" type="button" data-view="deeppoll">
+                <span class="card-topline"><span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 15v-4m6 4V4m6 11V8"/></svg></span><span class="eyebrow">8 seconds</span></span>
+                <strong>DeepPoll</strong>
+                <span>Run a short benchmark to see the measured rate, sample count and timing distribution.</span>
+                <svg class="mode-illustration bars" aria-hidden="true" viewBox="0 0 420 76" preserveAspectRatio="none" fill="none">
+                  <path d="M10 62v-4m20 4v-7m20 7v-12m20 12v-19m20 19V34m20 28V22m20 40V10m20 52V18m20 44V27m20 35V36m20 26V45m20 17V52m20 10V55m20 7V49m20 13V43m20 19V37m20 25V45m20 17V51m20 11V54m20 8V57m20 5V59"/>
+                </svg>
+                <span class="mode-action">Open DeepPoll <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+              </button>
+            </div>
+            <div class="section-heading"><h2>Before you start</h2></div>
+            <div class="capture-notes">
+              <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><div><h3>Use a wired connection</h3><p>Connect your controller with a USB data cable. Leave it plugged in throughout the test.</p></div></article>
+              <article><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5z M8.5 11.5l2.5 2.5 5-5"/></svg><div><h3>Allow administrator access</h3><p>Choose Yes when Windows asks. If you decline, reopen the Hub as administrator and try again.</p></div></article>
             </div>
           </section>
 
           <section id="view-deeppoll" class="view">
             <div class="page-head">
-              <div>
-                <p class="kicker">Polling Rate Checker / Kernel USB</p>
-                <h1>DeepPoll</h1>
-              </div>
-              <button class="launch-btn alt" type="button" data-view="usbpoll">Back</button>
-              <div class="head-meta">
-                <span class="pill">ETW</span>
-              </div>
+              <div><p class="kicker">Polling / USB benchmark</p><h1>DeepPoll</h1></div>
+              <button class="launch-btn alt" type="button" data-view="usbpoll">← Polling</button>
             </div>
-            <div class="usb-poll-card">
-              <div class="poll-graph" id="usb-poll-graph">
-                <p class="poll-empty">Timing Distribution</p>
-                <p class="poll-hint">Leave the pad plugged in over USB. Click Measure — no stick movement needed.</p>
+            <div class="usb-poll-card deep-card">
+              <div class="deep-toolbar">
+                <span class="quick-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg></span>
+                <div><h2>8-second capture</h2><p>Keep your controller connected over USB. No stick movement is needed.</p></div>
+                <button class="launch-btn" id="usb-poll-measure" type="button">Start measurement</button>
               </div>
-              <div class="launch-actions">
-                <button class="launch-btn" id="usb-poll-measure" type="button">Measure USB 8K</button>
+              <div class="poll-graph" id="usb-poll-graph" role="status">
+                <div class="deep-empty"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 15v-4m6 4V4m6 11V8"/></svg><p class="poll-empty">Ready to measure</p>
+                <p class="poll-hint">Allow the Windows administrator prompt to begin. Your results will appear here.</p></div>
               </div>
             </div>
           </section>
 
           <section id="view-livepoll" class="view">
             <div class="page-head">
-              <div><p class="kicker">POLLING / LIVE CAPTURE</p><h1>LivePoll</h1></div>
-              <button class="launch-btn alt" type="button" data-view="usbpoll">Back</button>
+              <div><p class="kicker">Polling / Live capture</p><h1>LivePoll</h1></div>
+              <button class="launch-btn alt" type="button" data-view="usbpoll">← Polling</button>
             </div>
             <div class="usb-poll-card live-poll-card">
               <div class="live-poll-toolbar">
@@ -342,19 +328,13 @@
 
           <section id="view-sellers" class="view">
             <div class="page-head">
-              <div>
-                <p class="kicker">Shops</p>
-                <h1>Controller Sellers</h1>
-              </div>
+              <div><p class="kicker">Directory</p><h1>Controller shops</h1><p class="page-subtitle">Find a shop that carries your preferred board.</p></div>
             </div>
-            <div class="seller-note">
-              <p>If you want one of the boards in this app and don't have one, get it from a seller below.</p>
-              <ul>
-                <li><span>DemonWorkshop</span> Marius only</li>
-                <li><span>L1mit Controllers &amp; Headglytch</span> Hyperstrike, Firebird, Suiovoi</li>
-                <li><span>Zero Customs</span> All boards</li>
-                <li><span>Scrimms Controllers</span> HeliumStrike 2, Firebird, Marius</li>
-              </ul>
+            <div class="shop-toolbar">
+              <div class="shop-filters" role="group" aria-label="Filter shops by board">
+                <button type="button" aria-pressed="true">All shops</button>
+              </div>
+              <span class="shop-count" role="status"></span>
             </div>
             <div class="seller-grid">
               <article class="seller-card">
@@ -411,7 +391,7 @@
                 <div class="seller-copy">
                   <h2>DemonWorkshop</h2>
                   <div class="board-tags" aria-label="Boards available">
-                    <span class="board-tag marius">Marius only</span>
+                    <span class="board-tag marius">Marius</span>
                   </div>
                   <div class="seller-links">
                     <a href="https://x.com/DemonWorkshop" target="_blank" rel="noopener noreferrer">X</a>
@@ -440,10 +420,8 @@
 
           <section id="view-changelog" class="view">
             <div class="page-head">
-              <div>
-                <p class="kicker">Release notes</p>
-                <h1>Changelog</h1>
-              </div>
+              <div><p class="kicker">Release history</p><h1>Updates</h1><p class="page-subtitle">See what changed in each version of Jrids Controller Hub.</p></div>
+              <button class="launch-btn alt" type="button" data-view="settings">Manage updates <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
@@ -582,9 +560,9 @@
       </footer>
     </div>
     <div class="update-modal" id="update-modal" hidden>
-      <div class="update-modal-card">
-        <p class="kicker">GitHub</p>
-        <h2>Update available</h2>
+      <div class="update-modal-card" role="dialog" aria-modal="true" aria-labelledby="update-heading">
+        <p class="kicker">Jrids Controller Hub</p>
+        <h2 id="update-heading">Update available</h2>
         <p id="update-modal-copy">A newer version of Jrids Controller Hub is ready.</p>
         <p class="update-modal-hint">Skip if you want to keep using this version. You can update later from Settings.</p>
         <div class="update-modal-actions">
@@ -594,15 +572,15 @@
       </div>
     </div>
     <div class="welcome-modal" id="welcome-modal" hidden>
-      <div class="welcome-card">
-        <img src="assets/jrids-logo.png" alt="Jrids" />
-        <p class="kicker">Welcome</p>
-        <h2>Welcome to Jrids Controller Hub</h2>
-        <p class="welcome-copy">Everything you need to set up and check your controller in one place.</p>
+      <div class="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <div class="welcome-hero">
+          <div><p class="kicker">Welcome</p><h2 id="welcome-title">Jrids Controller Hub</h2><p class="welcome-copy">Set up and test your controller in one place.</p></div>
+          <img src="assets/overview-controller.png" alt=""/>
+        </div>
         <div class="welcome-steps">
-          <div><span>1</span><p><strong>Pick your software</strong><br />Open the setup tool for your controller from Software.</p></div>
-          <div><span>2</span><p><strong>Connect your controller</strong><br />Plug it in and use the board’s config tool.</p></div>
-          <div><span>3</span><p><strong>Test it</strong><br />Use Tester to check inputs, stick drift, and circularity.</p></div>
+          <div><span>1</span><p><strong>Connect your controller</strong><br/>Plug it in over USB and press a button.</p></div>
+          <div><span>2</span><p><strong>Choose your software</strong><br/>Open the setup tool for your board or controller.</p></div>
+          <div><span>3</span><p><strong>Check your inputs</strong><br/>Test your buttons, sticks and USB timing.</p></div>
         </div>
         <button class="launch-btn" id="welcome-start" type="button">Get started</button>
       </div>

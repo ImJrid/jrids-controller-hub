@@ -8,7 +8,7 @@ const production = process.argv.includes('--production');
 const productionVersion = fs.readFileSync(path.join(__dirname, '../JridsControllerHub.csproj'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
 const buildInfo = production
   ? { version: productionVersion, test: false, design: false, title: 'Jrids Controller Hub' }
-  : { version: '1.0.24-design.3', test: true, design: true, title: 'Jrids Controller Hub Preview' };
+  : { version: '1.0.26-design.1', test: true, design: true, title: 'Jrids Controller Hub Preview' };
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
@@ -27,6 +27,10 @@ const buildInfo = production
     navigator.getGamepads = () => window.testPads;
   }, buildInfo);
   await page.goto(pathToFileURL(path.resolve(process.env.HUB_UI_ROOT || '.', 'index.html')).href);
+  const screenshots = path.resolve(production ? '../production-ui-checks' : '../design-preview-checks');
+  fs.mkdirSync(screenshots, { recursive: true });
+  const shot = name => page.screenshot({path: path.join(screenshots, name + '.png')});
+  await shot('welcome');
   await page.locator('#welcome-start').click();
   const deliver = frame => page.evaluate(frame => window.bridgeHandlers.forEach(fn => fn({ data: frame })), frame);
   await deliver({ type: 'update-result', tag: buildInfo.version, newer: false });
@@ -41,8 +45,6 @@ const buildInfo = production
     const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
     return ids.length === new Set(ids).size;
   }), true, 'IDs must remain unique');
-  const screenshots = path.resolve(production ? '../production-ui-checks' : '../design-preview-checks');
-  fs.mkdirSync(screenshots, { recursive: true });
   await page.screenshot({ path: path.join(screenshots, 'home.png') });
   await page.evaluate(() => {
     window.testPads = [{ id: '<Marius test controller>', connected: true, index: 0, buttons: [], axes: [] }];
@@ -87,7 +89,10 @@ const buildInfo = production
   await setPads(['DualSense']);
   const checkCluckHub = async view => {
     const button = page.locator(`#view-${view} [data-config-title="Cluck Hub"]`);
+    const countOpens = () => page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length);
+    const before = await countOpens();
     await button.click();
+    assert.equal(await countOpens(), before + 1);
     assert.equal(await button.locator('img').evaluate(i => i.complete && i.naturalWidth > 0), true);
     assert.deepEqual(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config')), {
       type: 'open-config', title: 'Cluck Hub', url: 'https://gs.evua.cc/#/connect'
@@ -101,6 +106,11 @@ const buildInfo = production
   await page.locator('.nav-btn[data-view="software"]').click();
   assert.equal(await page.locator('#view-software .tile').count(), 5);
   await checkCluckHub('software');
+  await page.locator('#view-software [data-view="marius"]').click();
+  await page.locator('#view-marius [data-config-title="seiðr"]').click();
+  assert.equal(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config').url), 'https://devsetup.mariusboard.com/');
+  await deliver({ type: 'config-closed' });
+  await page.locator('#view-marius [data-view="software"]').click();
   await page.locator('#view-software [data-config-title="Firebird"]').click();
   assert.equal(await page.locator('.nav-btn[data-view="software"]').getAttribute('class'), 'nav-btn active');
   assert.equal(await page.evaluate(() => window.messages.at(-1).type), 'open-config');
@@ -140,22 +150,42 @@ const buildInfo = production
   await page.evaluate(() => { window.testPads = []; window.dispatchEvent(new Event('gamepaddisconnected')); });
   assert.equal(await page.locator('#hub-connection-text').textContent(), 'No controller detected');
   await checkArt('generic');
+  await page.locator('.nav-btn[data-view="sellers"]').click();
+  await page.getByRole('button', { name: 'Marius', exact: true }).click();
+  assert.deepEqual(await page.locator('.seller-card:visible h2').allTextContents(), ['Zero Customs','DemonWorkshop','Scrimms Controllers']);
+  await page.getByRole('button', { name: 'All shops' }).click();
+  assert.equal(await page.locator('.seller-card:visible').count(), 5);
+  await page.locator('.nav-btn[data-view="usbpoll"]').click();
+  await page.locator('#view-usbpoll [data-view="deeppoll"]').click();
+  await page.locator('#usb-poll-measure').click();
+  assert.equal(await page.evaluate(() => window.messages.some(m => m.type === 'usb-poll')), true);
+  await deliver({ type: 'usb-poll-progress' });
+  assert.ok(await page.locator('#usb-poll-measure').isDisabled());
+  await deliver({ type: 'usb-poll-result', error: 'Test capture declined' });
+  assert.ok(await page.locator('#usb-poll-measure').isEnabled());
+  await deliver({ type: 'usb-poll-result', hz: 1000, samples: 8000, buckets: [{ label: '1 ms', pct: 99.6, bar: 99.6 }] });
+  assert.equal(await page.locator('.poll-pct').textContent(), '99.6%');
+  await shot('deeppoll-simulated');
+  await page.reload();
+  await deliver({ type: 'update-result', tag: buildInfo.version, newer: false });
+  await page.mouse.move(0, 0);
   for (const width of [1360, 980]) {
     await page.setViewportSize({ width, height: width === 980 ? 640 : 860 });
-    for (const view of ['home', 'software', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
+    for (const view of ['home', 'software', 'marius', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
       await page.evaluate(view => showView(view), view);
+      await shot(view + '-' + width);
       if (view === 'software') {
         const card = page.locator('#view-software .cluck-hub');
-        // The decorative glow intentionally extends past the background.
+        assert.equal(await card.locator('.supported-models > span').count(), 3);
+        assert.ok(await card.evaluate(el => el.getBoundingClientRect().bottom <= el.closest('.content').getBoundingClientRect().bottom),
+          'The Cluck Hub list must be visible without scrolling');
         assert.ok(await card.evaluate(el => {
           const bounds = el.getBoundingClientRect();
-          return [...el.querySelectorAll('h2, p span, img, .tile-arrow')].every(item => {
+          return [...el.querySelectorAll('.tile-copy, .supported-models span, img, .open-action')].every(item => {
             const r = item.getBoundingClientRect();
             return r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
           });
         }), 'All controller names and controls must fit the tile');
-        await card.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(screenshots, `software-${width}.png`) });
       }
       if (view === 'home') {
         assert.ok(await page.locator('.software-shortcuts button').evaluateAll(items =>
@@ -164,11 +194,33 @@ const buildInfo = production
       assert.equal(await page.evaluate(() => document.querySelector('.content').scrollWidth <= document.querySelector('.content').clientWidth + 1), true, `${view} overflows at ${width}px`);
       assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true, `shell overflows at ${width}px`);
     }
+    await page.evaluate(() => {
+      showView('jrids');
+      window.testPads = [{id: 'Test pad <em>simulated</em> (Standard layout)', index: 0, connected: true, axes: [.35,-.17,.15,.52],
+        buttons: Array.from({length: 17}, (_, i) => ({value: i === 6 ? .55 : +(i === 1), pressed: i === 1})),
+        timestamp: 4582, mapping: 'standard'}];
+      window.dispatchEvent(new Event('gamepadconnected'));
+    });
+    await page.locator('#ht-b-1.on').waitFor();
+    assert.equal(await page.locator('.ht-name em').count(), 0);
+    assert.equal(await page.locator('#ht-bv-6').textContent(), '0.55');
+    assert.equal(await page.locator('#l-ax0').textContent(), '0.35000');
+    assert.ok(await page.locator('#rumble-btn').isDisabled());
+    await page.locator('#circ-toggle').click();
+    assert.equal(await page.locator('#circ-toggle').getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.evaluate(() => document.querySelector('.content').scrollWidth <= document.querySelector('.content').clientWidth + 1));
+    await shot('tester-simulated-' + width);
+    await page.locator('#circ-toggle').click();
+    await setPads([]);
+    await page.locator('.tester-start').waitFor();
     await page.evaluate(() => showView('home'));
-    await page.screenshot({ path: path.join(screenshots, `home-${width}.png`) });
   }
   await page.evaluate(() => { applyBackground('#e8eaed'); applyTheme('#7c5cff'); });
   await page.screenshot({ path: path.join(screenshots, 'home-light.png') });
+  for (const view of ['software','usbpoll','sellers','settings','jrids']) {
+    await page.evaluate(view => showView(view), view);
+    await shot(view + '-light');
+  }
   await page.reload();
   assert.equal(await page.evaluate(() => localStorage.getItem('jrids-theme-color')), '#7c5cff');
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text').trim()), '#16181c');
