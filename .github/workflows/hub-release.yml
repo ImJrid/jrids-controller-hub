@@ -1,0 +1,127 @@
+name: Verify and package Jrids Controller Hub
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hub-release.yml'
+      - 'installer/ReleaseNotes.md'
+      - 'JridsControllerHub.csproj'
+permissions:
+  contents: read
+concurrency:
+  group: hub-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify version and regressions
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content JridsControllerHub.csproj -Raw
+          $version = @($project.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
+          if ((Get-Content installer/ReleaseNotes.md -TotalCount 1) -ne "# Jrids Controller Hub $version") { throw 'Release notes do not match the project version' }
+          "HUB_VERSION=$version" >> $env:GITHUB_ENV
+          node --check controller-art.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check dashboard.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/controller-art.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check app.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/livepoll-ui.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/update-ui.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/Migration.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/BoardDetection.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/LivePoll.Tests -c Release -- --smoke
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify dashboard in Edge
+        shell: pwsh
+        run: |
+          $uiTools = Join-Path $env:RUNNER_TEMP 'hub-ui-tests'
+          npm install --prefix $uiTools --no-save --package-lock=false playwright@1.62.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = Join-Path $uiTools 'node_modules'
+          node tests/design-preview.test.cjs --production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/design-preview.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/board-ui.test.cjs --production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/board-ui.test.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build production installer and update feed
+        shell: pwsh
+        run: |
+          ./installer/Build-Release.ps1 -OutputRoot ./dist-velopack
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/LivePoll.Tests -c Release --no-build -- --smoke --helper 'dist-velopack/app/Jrids Controller Hub.exe'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify packaged dashboard
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'hub-ui-tests/node_modules'
+          $env:HUB_UI_ROOT = (Resolve-Path 'dist-velopack/app/wwwroot').Path
+          node tests/design-preview.test.cjs --production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/board-ui.test.cjs --production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build isolated legacy-to-Velopack migration fixture
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          ./installer/Build-VelopackTest.ps1 -MigrationTest -OutputRoot ./dist-migration
+          $payload = (Resolve-Path dist-migration/JridsControllerHubTestSetup.exe).Path
+          dotnet publish installer/Bootstrap/Bootstrap.csproj -c Release -p:MigrationTest=true -p:Version=1.0.23-test.1 "-p:VelopackSetup=$payload" -o dist-migration/bridge -v quiet
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/Build-LegacyFixture.ps1 -BuildDirectory ./dist-migration -UpdateApi http://127.0.0.1:18723/release.json
+      - name: Verify actual legacy Update button and subsequent Velopack update
+        shell: pwsh
+        run: |
+          ./tests/Test-Migration.ps1 -BuildDirectory ./dist-migration -Python (Get-Command python).Source
+      - name: Verify all-users legacy migration
+        shell: pwsh
+        run: |
+          $profile = (Resolve-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'JridsControllerHubMigrationTest')).Path
+          if ($profile -ne (Join-Path $env:LOCALAPPDATA 'JridsControllerHubMigrationTest')) { throw 'Unexpected test profile path' }
+          $archiveRoot = (Resolve-Path dist-migration).Path
+          $archive = Join-Path $archiveRoot 'completed-user-profile'
+          if (!$archive.StartsWith($archiveRoot + '\')) { throw 'Invalid test archive destination' }
+          Move-Item -LiteralPath $profile -Destination $archive
+          New-Item -ItemType Directory -Path dist-migration-machine | Out-Null
+          Copy-Item -LiteralPath dist-migration/bridge,dist-migration/legacy-setup -Destination dist-migration-machine -Recurse
+          ./tests/Test-Migration.ps1 -BuildDirectory ./dist-migration-machine -Python (Get-Command python).Source -MachineLegacy
+      - name: Validate release files
+        shell: pwsh
+        run: |
+          ./tests/Test-ReleaseAssets.ps1 -AssetDirectory dist-velopack/assets -Version $env:HUB_VERSION
+      # The maintainer publishes this exact build via installer/Publish-Release.ps1.
+      - name: Save verified Windows release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: hub-windows-${{ github.sha }}
+          path: dist-velopack/assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
