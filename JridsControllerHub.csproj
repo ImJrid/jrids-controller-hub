@@ -97,6 +97,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\suiovoi-logo.png</TargetPath>
     </Content>
+    <Content Include="assets\cluck-hub.svg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\assets\cluck-hub.svg</TargetPath>
+    </Content>
     <Content Include="assets\ps-layout.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\ps-layout.png</TargetPath>

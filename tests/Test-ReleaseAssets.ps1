@@ -16,7 +16,8 @@ foreach ($asset in $feed.Assets) {
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/Velopack.dll' })) { throw 'Updater library missing.' }
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/wwwroot/app.js' })) { throw 'Hub UI missing.' }
         foreach ($relative in @('index.html', 'styles.css', 'app.js', 'dashboard.js', 'controller-art.js',
-            'assets/overview-controller.png', 'assets/overview-ps5.png', 'assets/overview-ps4.png', 'assets/overview-xbox.png')) {
+            'assets/overview-controller.png', 'assets/overview-ps5.png', 'assets/overview-ps4.png', 'assets/overview-xbox.png',
+            'assets/cluck-hub.svg')) {
             $entry = $zip.GetEntry('lib/app/wwwroot/' + $relative)
             if (!$entry) { throw "Missing dashboard asset: $relative" }
             $stream = $entry.Open()

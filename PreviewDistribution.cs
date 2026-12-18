@@ -29,7 +29,7 @@ internal static class PreviewDistribution
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
 #if BOARD_PREVIEW
-        if (args.Length == 1 && args[0] == "--test-board-smoke") SmokeMode = args[0];
+        if (args.Length == 1 && args[0] is "--test-board-smoke" or "--test-cluck-hub") SmokeMode = args[0];
 #endif
 #if MIGRATION_TEST
         if (args.Length == 0 && File.Exists(Path.Combine(HubProfile.Root, "migration-test.json")) && Version == "1.0.23-test.1")
@@ -90,6 +90,33 @@ internal sealed partial class HubForm
         {
             if (!e.IsSuccess) throw new InvalidOperationException($"WebView navigation failed: {e.WebErrorStatus}");
 #if BOARD_PREVIEW
+            if (PreviewDistribution.SmokeMode == "--test-cluck-hub")
+            {
+                // Opt-in preview check only. Open the real tile without requesting a controller.
+                await _webView.CoreWebView2.ExecuteScriptAsync("""
+                    document.getElementById('welcome-start').click();
+                    document.querySelector('.nav-btn[data-view="software"]').click();
+                    document.querySelector('#view-software .cluck-hub').click();
+                    """);
+                for (int attempt = 0; attempt < 80; attempt++)
+                {
+                    await Task.Delay(250);
+                    if (_embedView.CoreWebView2 is not { } browser ||
+                        browser.Source != "https://gs.evua.cc/#/connect") continue;
+                    var response = await browser.ExecuteScriptAsync("""
+                        ({ url: location.href, hid: typeof navigator.hid?.requestDevice === 'function',
+                           models: [...document.querySelectorAll('main img[alt]')].map(i => i.alt).filter(Boolean) })
+                        """);
+                    using var page = JsonDocument.Parse(response);
+                    if (page.RootElement.ValueKind != JsonValueKind.Object ||
+                        page.RootElement.GetProperty("models").GetArrayLength() == 0) continue;
+                    PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                        title = _configTitle.Text, state = page.RootElement });
+                    Close();
+                    return;
+                }
+                throw new InvalidOperationException("Cluck Hub did not load its controller list in the preview.");
+            }
             if (PreviewDistribution.SmokeMode == "--test-board-smoke")
             {
                 // Real Windows device -> native message -> packaged dashboard.

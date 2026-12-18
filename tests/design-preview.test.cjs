@@ -85,8 +85,22 @@ const buildInfo = production
   await checkArt('generic');
   assert.equal(await page.locator('#home-controller-style').textContent(), 'READY WHEN YOU ARE');
   await setPads(['DualSense']);
+  const checkCluckHub = async view => {
+    const button = page.locator(`#view-${view} [data-config-title="Cluck Hub"]`);
+    await button.click();
+    assert.equal(await button.locator('img').evaluate(i => i.complete && i.naturalWidth > 0), true);
+    assert.deepEqual(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config')), {
+      type: 'open-config', title: 'Cluck Hub', url: 'https://gs.evua.cc/#/connect'
+    });
+    assert.equal(await page.locator('.nav-btn.active').getAttribute('data-view'), 'software');
+    await deliver({ type: 'config-closed' });
+    assert.equal(await page.locator('.view.active').getAttribute('id'), 'view-' + view);
+    assert.equal(await page.locator('.nav-btn.active').getAttribute('data-view'), view);
+  };
+  await checkCluckHub('home');
   await page.locator('.nav-btn[data-view="software"]').click();
-  assert.equal(await page.locator('#view-software .tile').count(), 4);
+  assert.equal(await page.locator('#view-software .tile').count(), 5);
+  await checkCluckHub('software');
   await page.locator('#view-software [data-config-title="Firebird"]').click();
   assert.equal(await page.locator('.nav-btn[data-view="software"]').getAttribute('class'), 'nav-btn active');
   assert.equal(await page.evaluate(() => window.messages.at(-1).type), 'open-config');
@@ -130,6 +144,23 @@ const buildInfo = production
     await page.setViewportSize({ width, height: width === 980 ? 640 : 860 });
     for (const view of ['home', 'software', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
       await page.evaluate(view => showView(view), view);
+      if (view === 'software') {
+        const card = page.locator('#view-software .cluck-hub');
+        // The decorative glow intentionally extends past the background.
+        assert.ok(await card.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          return [...el.querySelectorAll('h2, p span, img, .tile-arrow')].every(item => {
+            const r = item.getBoundingClientRect();
+            return r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
+          });
+        }), 'All controller names and controls must fit the tile');
+        await card.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(screenshots, `software-${width}.png`) });
+      }
+      if (view === 'home') {
+        assert.ok(await page.locator('.software-shortcuts button').evaluateAll(items =>
+          items.every(el => el.scrollWidth <= el.clientWidth + 1)), 'Overview shortcuts must fit');
+      }
       assert.equal(await page.evaluate(() => document.querySelector('.content').scrollWidth <= document.querySelector('.content').clientWidth + 1), true, `${view} overflows at ${width}px`);
       assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true, `shell overflows at ${width}px`);
     }
