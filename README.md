@@ -2,7 +2,7 @@
 
 Test your controller, check USB polling and open board software on Windows 10 or 11 (64-bit). Created by [Jrids](https://x.com/imjrid).
 
-![Jrids Controller Hub 1.0.26 Overview with a Marius MH5 Analog example, controller tools and setup shortcuts](docs/screenshots/home.png)
+![Jrids Controller Hub 1.0.26 Overview with a Marius MH5 Analog example, controller tools and setup shortcuts](docs/screenshots/v1.0.26/home.png)
 
 <details>
 <summary><strong>See 10 more screenshots from version 1.0.26</strong></summary>
@@ -11,15 +11,15 @@ These screenshots use simulated controller connections, inputs and polling data 
 
 | Controller tester | Software and Cluck Hub |
 | --- | --- |
-| ![Button pressure and analog stick tests](docs/screenshots/tester.png) | ![Board software and controllers supported by Cluck Hub](docs/screenshots/software.png) |
+| ![Button pressure and analog stick tests](docs/screenshots/v1.0.26/tester.png) | ![Board software and controllers supported by Cluck Hub](docs/screenshots/v1.0.26/software.png) |
 | **LivePoll** | **DeepPoll** |
-| ![Example rolling USB completion rate](docs/screenshots/livepoll.png) | ![Example timing distribution](docs/screenshots/deeppoll.png) |
+| ![Example rolling USB completion rate](docs/screenshots/v1.0.26/livepoll.png) | ![Example timing distribution](docs/screenshots/v1.0.26/deeppoll.png) |
 | **Polling tools** | **Controller shops** |
-| ![Choosing a continuous or eight-second capture](docs/screenshots/usbpoll.png) | ![HeliumStrike 2 shops including DemonWorkshop](docs/screenshots/sellers.png) |
+| ![Choosing a continuous or eight-second capture](docs/screenshots/v1.0.26/usbpoll.png) | ![HeliumStrike 2 shops including DemonWorkshop](docs/screenshots/v1.0.26/sellers.png) |
 | **PS5 controller artwork** | **Marius setup** |
-| ![Overview with PS5 artwork and a blue accent](docs/screenshots/home-ps5.png) | ![Marius Setup and seiðr](docs/screenshots/marius.png) |
+| ![Overview with PS5 artwork and a blue accent](docs/screenshots/v1.0.26/home-ps5.png) | ![Marius Setup and seiðr](docs/screenshots/v1.0.26/marius.png) |
 | **Updates** | **Settings** |
-| ![Release history for version 1.0.26](docs/screenshots/changelog.png) | ![Theme, background and update controls](docs/screenshots/settings.png) |
+| ![Release history for version 1.0.26](docs/screenshots/v1.0.26/changelog.png) | ![Theme, background and update controls](docs/screenshots/v1.0.26/settings.png) |
 
 </details>
 
