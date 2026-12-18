@@ -1,4 +1,8 @@
-param([Parameter(Mandatory)][string]$AssetDirectory, [Parameter(Mandatory)][string]$Version)
+param(
+    [Parameter(Mandatory)][string]$AssetDirectory,
+    [Parameter(Mandatory)][string]$Version,
+    [switch]$CompareAcrossCheckouts
+)
 $ErrorActionPreference = 'Stop'
 $feed = Get-Content -LiteralPath (Join-Path $AssetDirectory 'releases.win.json') -Raw | ConvertFrom-Json
 if (@($feed.Assets).Count -ne 1) { throw 'Expected one full package in the initial stable feed.' }
@@ -24,7 +28,17 @@ foreach ($asset in $feed.Assets) {
             try { $packagedHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
             finally { $stream.Dispose() }
             $source = Join-Path (Split-Path $PSScriptRoot -Parent) $relative
-            if ($packagedHash -ne (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) { throw "Stale dashboard asset: $relative" }
+            if ($packagedHash -eq (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) { continue }
+            # The Windows runner and publisher can check out the same text with different line endings.
+            # Same-machine packaging and all binary comparisons stay byte-for-byte.
+            if ($CompareAcrossCheckouts -and $relative -match '\.(html|css|js|svg)$') {
+                $utf8 = [Text.UTF8Encoding]::new($false, $true)
+                $reader = [IO.StreamReader]::new($entry.Open(), $utf8, $false)
+                try { $remoteText = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                $localText = $utf8.GetString([IO.File]::ReadAllBytes($source))
+                if ($remoteText.Replace("`r`n", "`n").Equals($localText.Replace("`r`n", "`n"), [StringComparison]::Ordinal)) { continue }
+            }
+            throw "Stale dashboard asset: $relative"
         }
     }
     finally { $zip.Dispose() }

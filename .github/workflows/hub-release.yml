@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/hub-release.yml'
       - 'installer/ReleaseNotes.md'
+      - 'installer/Publish-Release.ps1'
       - 'JridsControllerHub.csproj'
 permissions:
   contents: read
@@ -116,6 +117,7 @@ jobs:
         shell: pwsh
         run: |
           ./tests/Test-ReleaseAssets.ps1 -AssetDirectory dist-velopack/assets -Version $env:HUB_VERSION
+          ./tests/Test-ReleasePublisher.ps1 -AssetDirectory dist-velopack/assets
       # The maintainer publishes this exact build via installer/Publish-Release.ps1.
       - name: Save verified Windows release files
         uses: actions/upload-artifact@v7

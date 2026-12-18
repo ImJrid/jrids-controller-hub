@@ -7,7 +7,8 @@ if (Test-Path $source) { throw 'Legacy fixture source already exists.' }
 Push-Location $repo
 try {
     $archive = Join-Path $build 'legacy-source.zip'
-    git archive c1d11479fa90c0ca0336cdeb6fee0b82285ef477 --format=zip "--output=$archive"
+    # Pin the v1.0.22 source tree independently of the commit's author and history.
+    git archive cd2ff7bedba5c7d9ade955c375e0faad2a9093e1 --format=zip "--output=$archive"
     if ($LASTEXITCODE) { throw 'Could not obtain the exact 1.0.22 source.' }
     Expand-Archive -LiteralPath $archive -DestinationPath $source
     $programPath = Join-Path $source 'Program.cs'
