@@ -8,7 +8,7 @@ internal static class HubProfile
         PreviewDistribution.SmokeMode == "--test-cluck-hub" ? "JridsControllerHubCluckSmoke" :
         PreviewDistribution.IsSmokeTest ? "JridsControllerHubBoardPreviewSmoke" : "JridsControllerHubBoardPreview"
 #elif DESIGN_PREVIEW
-        "JridsControllerHubDesignPreview"
+        PreviewDistribution.IsSmokeTest ? "JridsControllerHubDesignPreviewSmoke" : "JridsControllerHubDesignPreview"
 #elif MIGRATION_TEST
         "JridsControllerHubMigrationTest"
 #elif VELOPACK_TEST
