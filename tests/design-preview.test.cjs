@@ -8,7 +8,7 @@ const production = process.argv.includes('--production');
 const productionVersion = fs.readFileSync(path.join(__dirname, '../JridsControllerHub.csproj'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
 const buildInfo = production
   ? { version: productionVersion, test: false, design: false, title: 'Jrids Controller Hub' }
-  : { version: '1.0.26-design.1', test: true, design: true, title: 'Jrids Controller Hub Preview' };
+  : { version: '1.0.26-design.2', test: true, design: true, title: 'Jrids Controller Hub Preview' };
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
@@ -153,6 +153,14 @@ const buildInfo = production
   await page.locator('.nav-btn[data-view="sellers"]').click();
   await page.getByRole('button', { name: 'Marius', exact: true }).click();
   assert.deepEqual(await page.locator('.seller-card:visible h2').allTextContents(), ['Zero Customs','DemonWorkshop','Scrimms Controllers']);
+  assert.doesNotMatch(await page.locator('#view-sellers').textContent(), /hyperstrike/i);
+  const helium = page.getByRole('button', { name: 'HeliumStrike 2', exact: true });
+  await helium.click();
+  assert.equal(await helium.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.locator('.seller-card:visible h2').allTextContents(),
+    ['L1mit Controllers', 'Headglytch', 'Zero Customs', 'DemonWorkshop', 'Scrimms Controllers']);
+  assert.equal(await page.locator('.shop-count').textContent(), '5 shops');
+  await shot('sellers-helium');
   await page.getByRole('button', { name: 'All shops' }).click();
   assert.equal(await page.locator('.seller-card:visible').count(), 5);
   await page.locator('.nav-btn[data-view="usbpoll"]').click();

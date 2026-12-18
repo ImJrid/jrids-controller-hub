@@ -12,7 +12,7 @@ Push-Location $repo
 try {
     $publish = Join-Path $OutputRoot 'app'
     $assets = Join-Path $OutputRoot 'assets'
-    $version = '1.0.26-design.1'
+    $version = '1.0.26-design.2'
     dotnet publish JridsControllerHub.csproj -c Release -p:DesignPreview=true -p:BoardPreview=false -p:VelopackTest=true -p:MigrationTest=false "-p:Version=$version" -o $publish -v quiet
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
     & $Vpk pack --packId ImJrid.ControllerHub.DesignPreview --packVersion $version --packDir $publish `

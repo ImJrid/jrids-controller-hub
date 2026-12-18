@@ -20,7 +20,7 @@ if ($DesignPreview) {
     $channel = 'win-design'
     $title = 'Jrids Controller Hub Preview'
     $setupName = 'JridsControllerHubDesignPreviewSetup.exe'
-    $version = '1.0.26-design.1'
+    $version = '1.0.26-design.2'
 }
 $resultPath = Join-Path $profile 'smoke-result.json'
 $testKey = Join-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' $packageId
