@@ -1,81 +1,43 @@
 # Jrids Controller Hub
 
-Windows launcher and gamepad tester created by [Jrids](https://x.com/imjrid).
+Test your controller, check USB polling and open board software on Windows 10 or 11 (64-bit). Created by [Jrids](https://x.com/imjrid).
 
-## Screenshots — v1.0.14
+![Jrids Controller Hub 1.0.26 Overview with a Marius MH5 Analog example, controller tools and setup shortcuts](docs/screenshots/home.png)
 
-Current app-owned pages captured from the released interface in a browser at 1600 × 1000. The controller tester, DeepPoll and LivePoll use simulated example data to illustrate the interface; these are not hardware benchmark results.
+<details>
+<summary><strong>See 10 more screenshots from version 1.0.26</strong></summary>
 
-**Home**
+These screenshots use simulated controller connections, inputs and polling data to show how the tools work.
 
-![Jrids Controller Hub home](docs/screenshots/home.png)
+| Controller tester | Software and Cluck Hub |
+| --- | --- |
+| ![Button pressure and analog stick tests](docs/screenshots/tester.png) | ![Board software and controllers supported by Cluck Hub](docs/screenshots/software.png) |
+| **LivePoll** | **DeepPoll** |
+| ![Example rolling USB completion rate](docs/screenshots/livepoll.png) | ![Example timing distribution](docs/screenshots/deeppoll.png) |
+| **Polling tools** | **Controller shops** |
+| ![Choosing a continuous or eight-second capture](docs/screenshots/usbpoll.png) | ![HeliumStrike 2 shops including DemonWorkshop](docs/screenshots/sellers.png) |
+| **PS5 controller artwork** | **Marius setup** |
+| ![Overview with PS5 artwork and a blue accent](docs/screenshots/home-ps5.png) | ![Marius Setup and seiðr](docs/screenshots/marius.png) |
+| **Updates** | **Settings** |
+| ![Release history for version 1.0.26](docs/screenshots/changelog.png) | ![Theme, background and update controls](docs/screenshots/settings.png) |
 
-**Marius — Setup and seiðr**
-
-![Marius launcher selection](docs/screenshots/marius.png)
-
-**Gamepad Tester — simulated input**
-
-![Jrids gamepad tester with example data](docs/screenshots/tester.png)
-
-**Polling Rate Checker — choose DeepPoll or LivePoll**
-
-![Polling Rate Checker selection](docs/screenshots/usbpoll.png)
-
-**DeepPoll — simulated benchmark results**
-
-![DeepPoll example timing distribution](docs/screenshots/deeppoll.png)
-
-**LivePoll — automatic controller selection and simulated rolling measurements**
-
-![LivePoll example rolling graph](docs/screenshots/livepoll.png)
-
-**Controller Sellers**
-
-![Jrids Controller Hub sellers](docs/screenshots/sellers.png)
-
-**Changelog**
-
-![Jrids Controller Hub changelog](docs/screenshots/changelog.png)
-
-**Settings — accent, background and updates**
-
-![Jrids Controller Hub settings](docs/screenshots/settings.png)
-
-**Custom background image — example**
-
-![Home with a sample user-uploaded background](docs/screenshots/home-custom-background.png)
-
-**Legal notice**
-
-![Jrids Controller Hub legal notice](docs/screenshots/settings-legal.png)
-
-### Earlier native Windows captures
-
-The vendor configurators open in a separate native WebView2 surface. The original screenshots are kept here as references; they have not been recaptured for v1.0.14.
-
-- [Hyperstrike configurator](docs/screenshots/hyperstrike.png)
-- [Firebird configurator](docs/screenshots/firebird.png)
-- [Earlier Suiovoi setup page](docs/screenshots/suiovoi.png)
+</details>
 
 ## Install
 
-1. Download **JridsControllerHubSetup.exe** from [Releases](../../releases).
-2. Run the installer.
-3. Open **Jrids Controller Hub** from the Start menu.
+1. [Download JridsControllerHubSetup.exe](https://github.com/ImJrid/jrids-controller-hub/releases/latest/download/JridsControllerHubSetup.exe).
+2. Run the installer and open **Jrids Controller Hub** from the Start menu.
 
-In the app, open **Settings** and use **Check for updates**.
+Already installed? Open **Settings → Update**. For the portable ZIP and release notes, see [the latest release](https://github.com/ImJrid/jrids-controller-hub/releases/latest).
 
-Windows 10/11 64-bit. If Windows shows **Windows protected your PC**, choose **More info** → **Run anyway** (the app is not code-signed yet).
-
-You can also run `release/Jrids Controller Hub.exe` without installing.
+The installer is unsigned, so Windows may show a publisher warning.
 
 ## What it includes
 
-- Hyperstrike, Firebird, Suiovoi, and Marius setup/update launchers
-- Jrids gamepad tester
-- Polling Rate Checker (original DeepPoll and continuous LivePoll), controller sellers, and built-in changelog
-- Theme colors, photo backgrounds, and app info
+- Controller testing for buttons, triggers, analog sticks and vibration
+- LivePoll for continuous USB readings and DeepPoll for an eight-second capture
+- Hyperstrike, Firebird, Suiovoi, Marius and Cluck Hub setup tools
+- Controller shops by board, theme colors and photo backgrounds
 
 ## Socials
 
