@@ -37,6 +37,8 @@ const buildInfo = production
   const currentStatus = production ? "You're on the latest version." : "You're on the latest test version.";
   await page.waitForFunction(status => document.getElementById('home-update-status').textContent === status, currentStatus);
   assert.equal(await page.locator('#home-version').textContent(), buildInfo.version);
+  assert.equal(await page.locator('#app-version').textContent(), 'Version ' + buildInfo.version);
+  assert.deepEqual(await page.locator('.changelog-version:has(span)').allTextContents(), [productionVersion + ' Latest']);
   assert.equal(await page.locator('.titlebar-brand span').textContent(), buildInfo.title);
   assert.equal(await page.locator('[data-design-preview]:visible').count(), production ? 0 : 2);
   assert.equal((await page.locator('.update-hint').textContent()).includes('Design preview'), !production);
