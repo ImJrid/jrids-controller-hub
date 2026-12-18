@@ -3,7 +3,7 @@ const BG_KEY = "jrids-bg-color";
 const BG_PHOTO_KEY = "jrids-bg-photo";
 const SKIP_UPDATE_KEY = "jrids-skip-update";
 const WELCOME_SEEN_KEY = "jrids-welcome-seen";
-const APP_VERSION = window.jridsBuild?.version || "1.0.25";
+const APP_VERSION = window.jridsBuild?.version || "1.0.26";
 const TEST_BUILD = window.jridsBuild?.test === true;
 const UPDATE_API = "https://api.github.com/repos/ImJrid/jrids-controller-hub/releases/latest";
 const UPDATE_PAGE = "https://github.com/ImJrid/jrids-controller-hub/releases/latest";
