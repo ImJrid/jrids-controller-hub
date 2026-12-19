@@ -234,9 +234,32 @@ const buildInfo = production
     assert.ok(await page.locator('#rumble-btn').isDisabled());
     await page.locator('#circ-toggle').click();
     assert.equal(await page.locator('#circ-toggle').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.avg-error:visible').count(), 0);
+    // Rotate both simulated sticks through a full turn at two different radii.
+    await page.evaluate(() => {
+      for (let i = 0; i < 32; i++) {
+        const angle = i * Math.PI / 16;
+        const x = Math.cos(angle), y = Math.sin(angle);
+        window.testPads[0].axes = [.957 * x, .957 * y, .88 * x, .88 * y];
+        renderTester();
+      }
+    });
+    assert.deepEqual(await page.locator('.avg-error:visible b').allTextContents(), ['4.3%', '12.0%']);
+    for (const side of ['l', 'r']) {
+      const plot = await page.locator('#stick-canvas-' + side).boundingBox();
+      const number = await page.locator('#' + side + '-error b').boundingBox();
+      assert.ok(Math.abs(number.x + number.width / 2 - plot.x - plot.width / 2) < 1);
+      assert.ok(Math.abs(number.y + number.height / 2 - plot.y - plot.height / 2) < 1);
+      assert.ok(number.height >= 17 && number.width < plot.width);
+    }
     assert.ok(await page.evaluate(() => document.querySelector('.content').scrollWidth <= document.querySelector('.content').clientWidth + 1));
     await shot('tester-simulated-' + width);
+    if (width === 980) {
+      await page.evaluate(() => applyBackground('#e8eaed'));
+      await shot('tester-circularity-light');
+    }
     await page.locator('#circ-toggle').click();
+    await page.waitForFunction(() => document.querySelectorAll('.avg-error:not([hidden])').length === 0);
     await setPads([]);
     await page.locator('.tester-start').waitFor();
     await page.evaluate(() => showView('home'));

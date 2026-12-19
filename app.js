@@ -1065,7 +1065,7 @@ function ensureConnectedUi(pad) {
             </div>
             <div class="circ-plot">
               <canvas id="stick-canvas-l" width="160" height="160"></canvas>
-              <div class="avg-error" id="l-error"></div>
+              <div class="avg-error" id="l-error" hidden><span>Avg error</span><b></b></div>
             </div>
           </div>
           <div class="circ-col">
@@ -1078,7 +1078,7 @@ function ensureConnectedUi(pad) {
             </div>
             <div class="circ-plot">
               <canvas id="stick-canvas-r" width="160" height="160"></canvas>
-              <div class="avg-error" id="r-error"></div>
+              <div class="avg-error" id="r-error" hidden><span>Avg error</span><b></b></div>
             </div>
           </div>
         </div>
@@ -1166,9 +1166,14 @@ function drawCircularity(canvas, map, x, y, errorEl) {
   ctx.arc(cx + x * scale, cy + y * scale, 4, 0, Math.PI * 2);
   ctx.fill();
 
-  const err = avgError(map);
   if (!errorEl) return;
-  errorEl.innerHTML = err == null ? "" : `<span>Avg Error:</span><b>${err.toFixed(1)}%</b>`;
+  const err = avgError(map);
+  const value = err == null ? "" : `${err.toFixed(1)}%`;
+  const number = errorEl.querySelector("b");
+  if (number.textContent !== value) {
+    number.textContent = value;
+    errorEl.hidden = !value;
+  }
 }
 
 function renderTester() {
