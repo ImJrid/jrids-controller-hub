@@ -153,8 +153,22 @@ const buildInfo = production
   assert.equal(await page.locator('#hub-connection-text').textContent(), 'No controller detected');
   await checkArt('generic');
   await page.locator('.nav-btn[data-view="sellers"]').click();
+  const battleBeaver = page.locator('.seller-card').filter({ has: page.getByRole('heading', { name: 'Battle Beaver', exact: true }) });
   await page.getByRole('button', { name: 'Marius', exact: true }).click();
-  assert.deepEqual(await page.locator('.seller-card:visible h2').allTextContents(), ['Zero Customs','DemonWorkshop','Scrimms Controllers']);
+  assert.deepEqual(await page.locator('.seller-card:visible h2').allTextContents(),
+    ['Zero Customs', 'DemonWorkshop', 'Scrimms Controllers', 'Battle Beaver']);
+  assert.equal(await page.locator('.shop-count').textContent(), '4 shops');
+  assert.deepEqual(await battleBeaver.locator('.board-tag').allTextContents(), ['Marius']);
+  assert.equal(await battleBeaver.getByRole('link', { name: 'Website' }).getAttribute('href'),
+    'https://battlebeavercustoms.com/pages/marius-quick-picks');
+  assert.equal(await battleBeaver.locator('.seller-offer').innerText(), 'Enter code PARA at checkout for a discount.');
+  assert.equal(await page.locator('#view-sellers .seller-offer').count(), 1);
+  assert.ok(await battleBeaver.locator('img').evaluate(img => img.complete && img.naturalWidth > 0));
+  await shot('sellers-marius');
+  for (const name of ['Firebird', 'Suiovoi']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    assert.equal(await battleBeaver.isVisible(), false);
+  }
   assert.doesNotMatch(await page.locator('#view-sellers').textContent(), /hyperstrike/i);
   const helium = page.getByRole('button', { name: 'HeliumStrike 2', exact: true });
   await helium.click();
@@ -164,7 +178,9 @@ const buildInfo = production
   assert.equal(await page.locator('.shop-count').textContent(), '5 shops');
   await shot('sellers-helium');
   await page.getByRole('button', { name: 'All shops' }).click();
-  assert.equal(await page.locator('.seller-card:visible').count(), 5);
+  assert.equal(await page.locator('.seller-card:visible').count(), 6);
+  assert.equal(await page.locator('.shop-count').textContent(), '6 shops');
+  assert.equal(await battleBeaver.isVisible(), true);
   await page.locator('.nav-btn[data-view="usbpoll"]').click();
   await page.locator('#view-usbpoll [data-view="deeppoll"]').click();
   await page.locator('#usb-poll-measure').click();
@@ -230,6 +246,10 @@ const buildInfo = production
   for (const view of ['software','usbpoll','sellers','settings','jrids']) {
     await page.evaluate(view => showView(view), view);
     await shot(view + '-light');
+    if (view === 'sellers') {
+      await battleBeaver.scrollIntoViewIfNeeded();
+      await shot('sellers-offer-light');
+    }
   }
   await page.reload();
   assert.equal(await page.evaluate(() => localStorage.getItem('jrids-theme-color')), '#7c5cff');

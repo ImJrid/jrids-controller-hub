@@ -625,6 +625,7 @@ h1 {
 .seller-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--card-gap); }
 .seller-card { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 44px 1fr auto; align-items: center; gap: 18px 14px; }
 .seller-pfp { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); object-fit: cover; }
+.seller-mark { object-fit: contain; padding: 2px; background: white; }
 .seller-copy { display: contents; }
 .seller-copy h2 { overflow-wrap: anywhere; }
 .board-tags, .seller-links { grid-column: 1 / -1; align-self: start; }
@@ -632,6 +633,8 @@ h1 {
 .seller-links { border-top: 1px solid var(--line); padding-top: 16px; }
 .seller-links a { font-size: 11px; gap: 6px; padding: 7px 9px; }
 .seller-links a:nth-child(2) { order: -1; }
+.seller-offer { flex: 1 1 135px; margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); text-wrap: balance; }
+.seller-offer strong { color: var(--text); user-select: all; }
 .changelog-list { padding: 0; overflow: hidden; }
 .changelog-card { display: grid; grid-template-columns: 142px 1fr; gap: 5px 18px; padding: var(--card-pad); }
 .changelog-card:first-child { background: var(--tint); }
