@@ -104,12 +104,22 @@ jobs:
       - name: Verify all-users legacy migration
         shell: pwsh
         run: |
-          $profile = (Resolve-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'JridsControllerHubMigrationTest')).Path
-          if ($profile -ne (Join-Path $env:LOCALAPPDATA 'JridsControllerHubMigrationTest')) { throw 'Unexpected test profile path' }
-          $archiveRoot = (Resolve-Path dist-migration).Path
-          $archive = Join-Path $archiveRoot 'completed-user-profile'
-          if (!$archive.StartsWith($archiveRoot + '\')) { throw 'Invalid test archive destination' }
-          Move-Item -LiteralPath $profile -Destination $archive
+          # Keep the rename on the same drive and allow time for the previous test to release its files.
+          $testProfile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubMigrationTest'
+          if (!(Test-Path -LiteralPath (Join-Path $testProfile 'smoke-result.json') -PathType Leaf)) {
+            throw 'Missing completed migration test profile.'
+          }
+          $archive = "$testProfile.completed-$([guid]::NewGuid().ToString('N'))"
+          $deadline = [DateTime]::UtcNow.AddSeconds(30)
+          while ($true) {
+            try {
+              [IO.Directory]::Move($testProfile, $archive)
+              break
+            } catch [IO.IOException], [UnauthorizedAccessException] {
+              if ([DateTime]::UtcNow -ge $deadline) { throw }
+              Start-Sleep -Milliseconds 500
+            }
+          }
           New-Item -ItemType Directory -Path dist-migration-machine | Out-Null
           Copy-Item -LiteralPath dist-migration/bridge,dist-migration/legacy-setup -Destination dist-migration-machine -Recurse
           ./tests/Test-Migration.ps1 -BuildDirectory ./dist-migration-machine -Python (Get-Command python).Source -MachineLegacy
