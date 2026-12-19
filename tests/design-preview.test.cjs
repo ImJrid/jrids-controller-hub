@@ -159,6 +159,11 @@ const buildInfo = production
     ['Zero Customs', 'DemonWorkshop', 'Scrimms Controllers', 'Battle Beaver']);
   assert.equal(await page.locator('.shop-count').textContent(), '4 shops');
   assert.deepEqual(await battleBeaver.locator('.board-tag').allTextContents(), ['Marius']);
+  const battleBeaverX = battleBeaver.getByRole('link', { name: /^X\b/ });
+  assert.ok(await battleBeaverX.isVisible());
+  assert.equal(await battleBeaverX.getAttribute('href'), 'https://x.com/BattleBeaver');
+  assert.equal(await battleBeaverX.getAttribute('target'), '_blank');
+  assert.equal(await battleBeaverX.getAttribute('rel'), 'noopener noreferrer');
   assert.equal(await battleBeaver.getByRole('link', { name: 'Website' }).getAttribute('href'),
     'https://battlebeavercustoms.com/pages/marius-quick-picks');
   assert.equal(await battleBeaver.locator('.seller-offer').innerText(), 'Enter code PARA at checkout for a discount.');

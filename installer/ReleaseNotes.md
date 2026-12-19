@@ -1,4 +1,3 @@
-# Jrids Controller Hub 1.0.27
+# Jrids Controller Hub 1.0.28
 
-- **Controller tester** now shows a larger circularity error percentage in the center of each stick graph.
-- Find Battle Beaver in **Controller shops** under **Marius** or **All shops**. Its Website button opens [Marius Quick Picks](https://battlebeavercustoms.com/pages/marius-quick-picks). Enter code **PARA** at checkout for a discount.
+Added an **X** button beside **Website** on the Battle Beaver card in Controller shops. It opens [@BattleBeaver](https://x.com/BattleBeaver).
