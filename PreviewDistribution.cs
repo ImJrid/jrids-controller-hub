@@ -31,7 +31,7 @@ internal static class PreviewDistribution
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
 #if SHELL_PREVIEW
-        if (args.Length == 1 && args[0] is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-suiovoi") SmokeMode = args[0];
+        if (args.Length == 1 && args[0] is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-shell-detect" or "--test-suiovoi") SmokeMode = args[0];
 #elif BOARD_PREVIEW
         if (args.Length == 1 && args[0] is "--test-board-smoke" or "--test-suiovoi") SmokeMode = args[0];
 #endif
@@ -126,7 +126,7 @@ internal sealed partial class HubForm
             }
 #endif
 #if SHELL_PREVIEW
-            if (PreviewDistribution.SmokeMode is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap")
+            if (PreviewDistribution.SmokeMode is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-shell-detect")
             {
                 // Only the dedicated smoke directory is used here. No USB writes.
                 var web = _webView.CoreWebView2;
@@ -146,6 +146,44 @@ internal sealed partial class HubForm
                     """, "a connected board");
                 var board = await web.ExecuteScriptAsync("document.getElementById('home-board-setup').dataset.configTitle");
                 var boardName = await web.ExecuteScriptAsync("document.getElementById('home-controller-name').textContent");
+                if (PreviewDistribution.SmokeMode == "--test-shell-detect")
+                {
+                    // Exercise the one-time choice only on the ambiguous HyperStrike
+                    // test unit. Suiovoi must resolve without any layout click.
+                    bool assigned = JsonSerializer.Deserialize<string>(boardName) == "HyperStrike";
+                    if (assigned)
+                    {
+                        await WaitFor("""
+                            !document.getElementById('shell-choices').hidden &&
+                            document.querySelectorAll('[data-choose-shell]').length === 3
+                            """, "the first-use shell picker");
+                        await web.ExecuteScriptAsync("document.querySelector('[data-choose-shell=ps4]').click()");
+                    }
+                    await WaitFor("""
+                        !document.querySelector('.hero-controller').hasAttribute('data-loading') &&
+                        !document.getElementById('home-controller-image').hidden &&
+                        document.getElementById('home-controller-image').naturalWidth > 0 &&
+                        document.getElementById('shell-choices').hidden &&
+                        document.getElementById('shell-assign').hidden
+                        """, "automatic artwork with an empty appearance directory");
+                    await web.ExecuteScriptAsync("document.getElementById('shell-edit').click()");
+                    await WaitFor("""
+                        document.getElementById('shell-dialog').open &&
+                        document.querySelector('[data-shell-layout="auto"]').getAttribute('aria-pressed') === 'true'
+                        """, "Auto selection");
+                    var stored = _shellColors.Read(_shellIds.Single());
+                    if (stored.Layout != "auto" || stored.PhysicalLayout != (assigned ? "ps4" : ""))
+                        throw new InvalidOperationException("Unexpected saved assignment in the clean profile.");
+                    var result = await web.ExecuteScriptAsync("""
+                        ({ name: document.getElementById('home-controller-name').textContent,
+                           artwork: document.getElementById('home-controller-image').getAttribute('src'),
+                           family: document.getElementById('home-controller-image').dataset.family })
+                        """);
+                    PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                        layout = "auto", fresh = true, assigned, detected = JsonSerializer.Deserialize<JsonElement>(result) });
+                    Close();
+                    return;
+                }
                 await web.ExecuteScriptAsync("document.getElementById('shell-edit').click()");
                 await WaitFor("""
                     document.getElementById('shell-dialog').open &&

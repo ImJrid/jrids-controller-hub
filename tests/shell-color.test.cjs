@@ -8,7 +8,7 @@ const production = process.argv.includes('--production');
 const build = production
   ? { version: fs.readFileSync(path.join(__dirname,'../JridsControllerHub.csproj'),'utf8').match(/<Version>([^<]+)<\/Version>/)[1],
       design:false, test:false, title:'Jrids Controller Hub' }
-  : { version:'1.0.29-shell.2', design:true, test:true, title:'Jrids Controller Hub Shell Preview' };
+  : { version:'1.0.30-shell.1', design:true, test:true, title:'Jrids Controller Hub Shell Preview' };
 const out = path.resolve(production ? '../shell-production-checks' : '../shell-finish-checks');
 fs.mkdirSync(out, { recursive: true });
 const devices = require('./board-observations.json').map((o, index) => ({
@@ -87,16 +87,38 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
       return hash;
     });
     const style = name => click('[data-shell-style="' + name + '"]');
-    const choose = async () => page.waitForSelector('#shell-assign:visible',{ timeout: 4500 });
+    const choose = async () => page.waitForSelector('#shell-choices:visible',{ timeout: 4500 });
     const display = () => page.textContent('#home-controller-name');
     await choose();
     assert.equal(await display(),'HyperStrike');
+    assert.deepEqual(await page.locator('#shell-choices-row img').evaluateAll(nodes => nodes.map(n => n.getAttribute('src'))),
+      ['assets/overview-ps4.png','assets/overview-ps5.png','assets/overview-xbox.png']);
+    await page.waitForFunction(() => [...document.querySelectorAll('#shell-choices-row img')].every(img => img.naturalWidth));
     await shot('needs-layout');
+    await page.setViewportSize({width:980,height:640});
+    await shot('needs-layout-compact');
+    for (const button of await page.locator('[data-choose-shell]').all())
+      assert.ok(await button.evaluate(b=>b.clientWidth>=40 && b.scrollWidth<=b.clientWidth));
+    await page.setViewportSize({width:1360,height:860});
+    // Fresh install, no saved finish, identical USB names but distinct board replies.
+    for (const boardLayout of ['ps4','ps5']) {
+      await swap([{ ...sui, boardLayout }]);
+      await waitForArt(boardLayout,false);
+      assert.equal(await display(),'Suiovoi');
+      assert.equal(await page.getAttribute('#home-controller-image','src'),'assets/overview-'+boardLayout+'.png');
+      assert.equal(await page.isVisible('#shell-assign'),false);
+      await click('#shell-edit');
+      assert.equal(await page.getAttribute('[data-shell-layout="auto"]','aria-pressed'),'true');
+      await click('#shell-done');
+      assert.equal(await page.evaluate(id=>sessionStorage.getItem(id),sui.shellId),null);
+      await swap([]);
+    }
+    console.log('PASS: first connection, automatic Suiovoi artwork without any saved settings.');
     // This Suiovoi reports only XInput. A confirmed physical layout must
     // survive Auto, a full disconnect, an unrelated MH5 and a fresh WebView.
     await swap([sui]);
     await choose();
-    await click('#shell-assign');
+    await click('#shell-edit');
     await layout('ps4');
     await waitForArt('ps4',false);
     const ps4Src = await page.getAttribute('#home-controller-image','src');
@@ -127,12 +149,18 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     await swap([sui]);
     await checkSui();
     await shot('auto-sui');
+    await swap([{ ...sui, boardLayout:'ps5' }]);
+    await waitForArt('ps5',true);
+    await click('#shell-edit');
+    await layout('ps4');
+    await waitForArt('ps4',true);
+    await layout('auto');
+    await waitForArt('ps5',true);
+    await click('#shell-done');
     const otherSui = { ...sui, key: sui.key + 'B', shellId: 'B'.repeat(64) };
     await swap([otherSui]);
     await choose();
-    await click('#shell-assign');
-    await layout('ps5');
-    await layout('auto');
+    await click('[data-choose-shell="ps5"]');
     await waitForArt('ps5',false);
     await swap([sui]);
     await checkSui();
@@ -143,7 +171,7 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     await swap([{ ...otherSui, key:'USB\\VID_054C&PID_09CC\\EMU', label:'Suiovoi DS4',
       product:'SuiOvOi DS4', shellId:'D'.repeat(64) }]);
     await choose();
-    await click('#shell-assign');
+    await click('#shell-edit');
     await layout('ps5');
     await layout('auto');
     await waitForArt('ps5',false);
@@ -172,9 +200,15 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     await swap([hyper]);
     await choose();
     console.log('PASS: Suiovoi PS4 Auto → unplug → MH5 PS5 → unplug → Suiovoi PS4, same-model isolation, reload and stale replies.');
-    await click('#shell-assign');
-    await layout('ps4');
+    await click('[data-choose-shell="ps4"]');
     await waitForArt('ps4',false);
+    assert.equal(await page.isVisible('#shell-dialog'),false);
+    await page.reload();
+    await waitForArt('ps4',false);
+    assert.equal(await page.isVisible('#shell-choices'),false);
+    await click('#shell-edit');
+    assert.equal(await page.getAttribute('[data-shell-layout="auto"]','aria-pressed'),'true');
+    console.log('PASS: one-click assignment on HyperStrike survives restart with Auto selected.');
     assert.equal(await page.locator('#shell-transparency').isVisible(), false);
     for (const family of ['ps4','xbox','ps5']) {
       await layout(family);
@@ -355,7 +389,7 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     const hyper5 = { ...hyper, key: hyper.key + '5', shellId: 'F'.repeat(64) };
     await swap([hyper5]);
     await choose();
-    await click('#shell-assign');
+    await click('#shell-edit');
     await layout('ps5');
     await layout('auto');
     await waitForArt('ps5',false);
@@ -375,7 +409,7 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     console.log('PASS: HyperStrike legacy assignment, PS4 and PS5 with identical model strings, DualSense Edge, emulated Suiovoi DS4 mode.');
     await swap([twin]);
     await choose();
-    await click('#shell-assign');
+    await click('#shell-edit');
     await layout('xbox');
     await click('[data-shell-color="#386BFF"]');
     await style('translucent');
@@ -449,7 +483,7 @@ const twin = { ...hyper, key: hyper.key + 'B', shellId: 'A'.repeat(64) };
     await page.keyboard.press('Escape');
     await waitForArt('ps4',false);
     await swap([{...twin,portBound:true}]);
-    await choose();
+    await page.waitForSelector('#shell-assign:visible',{ timeout:4500 });
     await click('#shell-assign');
     await click('#shell-confirm');
     await waitForArt('xbox',true);

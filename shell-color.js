@@ -5,6 +5,7 @@ const ShellColor = (() => {
   const hero = image.closest('.hero-controller'), dialog = el('shell-dialog'), preview = el('shell-preview');
   const status = el('shell-status'), slider = el('shell-transparency'), amount = el('shell-amount');
   const layouts = [...dialog.querySelectorAll('[data-shell-layout]')];
+  const choices = el('shell-choices');
   const styles = [...dialog.querySelectorAll('[data-shell-style]')];
   const palette = [
     ['Original', ''], ['Carbon', '#222731'], ['Pearl', '#F7F8FA'], ['Blush', '#FFB4CE'],
@@ -105,11 +106,35 @@ const ShellColor = (() => {
     ctx.drawImage(tint.hidden ? image : tint, 0, 0, preview.width, preview.height);
   }
 
+  function showChoices() {
+    const row = el('shell-choices-row');
+    if (row.childElementCount) return;
+    for (const kind of ['ps4', 'ps5', 'xbox']) {
+      const button = document.createElement('button'), thumbnail = new Image();
+      button.type = 'button';
+      button.dataset.chooseShell = kind;
+      thumbnail.alt = '';
+      thumbnail.draggable = false;
+      thumbnail.src = ControllerArt.artwork[kind].src;
+      button.append(thumbnail, kind === 'xbox' ? 'Xbox' : kind.toUpperCase());
+      button.addEventListener('click', () => {
+        if (choices.hidden || !current?.id || loading || family()) return;
+        // Keep Auto selected. A future verified model still takes priority.
+        change({ physicalLayout: kind });
+        el('shell-edit').focus({ preventScroll: true });
+      });
+      row.append(button);
+    }
+  }
+
   function render() {
     if (!current || loading) return;
     const kind = family(), art = ControllerArt.artwork[kind];
     hero.toggleAttribute('data-unassigned', !art);
-    el('shell-assign').hidden = !!art;
+    const askOnce = !art && !pendingPort && current.canAssign;
+    choices.hidden = !askOnce;
+    if (askOnce) showChoices();
+    el('shell-assign').hidden = !!art || askOnce;
     el('shell-prompt').hidden = !!art;
     preview.hidden = !art;
     if (!art) {
@@ -118,7 +143,9 @@ const ShellColor = (() => {
       painted = '';
       if (tint.width) tint.width = tint.height = 0;
       ShellPaint.release();
-      caption.textContent = pendingPort ? 'CONFIRM CONTROLLER' : 'PHYSICAL LAYOUT UNKNOWN';
+      caption.textContent = pendingPort ? 'CONFIRM CONTROLLER' :
+        askOnce ? 'CHOOSE ONCE PER PC' : 'PHYSICAL LAYOUT UNKNOWN';
+      caption.title = '';
       el('shell-assign').textContent = pendingPort ? 'Confirm controller' : 'Choose layout';
       el('shell-prompt').textContent = pendingPort
         ? 'Use the saved appearance for this USB port or choose a new physical layout.'
@@ -214,10 +241,12 @@ const ShellColor = (() => {
   }
   function select(device, detected, connected, name) {
     const id = /^[0-9A-F]{64}$/.test(device?.shellId) ? device.shellId : '';
-    if (current && current.id === id && current.portBound === !!device?.portBound && current.family === detected &&
+    const canAssign = !!id && !device.portBound && ['suiovoi','hyperstrike'].includes(device.board);
+    if (current && current.id === id && current.canAssign === canAssign &&
+        current.portBound === !!device?.portBound && current.family === detected &&
         current.connected === connected && current.name === name) return;
     suspend();
-    current = { id, family: detected, connected, name, portBound: !!device?.portBound };
+    current = { id, family: detected, connected, name, canAssign, portBound: !!device?.portBound };
     pendingPort = null;
     finish = defaults;
     problem = '';

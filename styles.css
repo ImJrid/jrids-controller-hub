@@ -833,6 +833,24 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
 #shell-status.error, #shell-dialog input[aria-invalid="true"] { color: var(--ink-accent); }
 .hero-controller[data-loading] { visibility: hidden; }
 .hero-controller[data-unassigned] .shell-art { display: grid; place-items: center; aspect-ratio: 3/2; }
+#shell-choices { width: 100%; container-type: inline-size; }
+#shell-choice-label { display: block; margin: 0 24px 13px; color: var(--text); font-size: 13px; font-weight: 600; }
+#shell-choices-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#shell-choices-row button {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 4px 8px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer; font-size: 11px; font-weight: 600;
+}
+#shell-choices-row button:is(:hover, :focus-visible) {
+  border-color: var(--accent); background: rgba(var(--accent-rgb), .1); color: var(--ink-accent);
+}
+#shell-choices-row img { filter: drop-shadow(0 3px 3px #0003); }
+@container (max-width: 189px) {
+  #shell-choice-label { font-size: 12px; margin: 3px 24px 12px 0; }
+  #shell-choices-row { grid-template-columns: 1fr; }
+  #shell-choices-row button { flex-direction: row; justify-content: center; gap: 10px; padding: 5px; }
+  #shell-choices-row img { width: 42px; }
+}
 #shell-prompt { width: 80%; text-align: center; line-height: 1.6; color: var(--muted); }
 #shell-confirm, #shell-reset { white-space: nowrap; }
 .shell-footer { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }

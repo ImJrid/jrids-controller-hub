@@ -33,14 +33,16 @@
     return families.length === 1 ? families[0] : 'generic';
   }
 
-  // Only confirmed model names decide a custom board's layout. A shared
+  // Use an explicit model or a verified physical variant response. A shared
   // legacy USB ID, XInput mode or a manufacturer name is insufficient.
   const models = new Map([
     ['MH4','ps4'], ['MH5','ps5'], ['MHX','xbox'],
     ['HS-DS4','ps4'], ['HS2-P4','ps4'], ['Suiovoi DS4','ps4'], ['Suiovoi DS5','ps5']
   ]);
   function automatic(device, input) {
-    if (device?.model || device?.board) return models.get(device.model) || '';
+    if (device?.model) return models.get(device.model) || '';
+    if (device?.board === 'suiovoi' && ['ps4','ps5'].includes(device.boardLayout)) return device.boardLayout;
+    if (device?.board) return '';
     const id = device ? device.key.split('\\')[1] : input;
     const product = device ? device.product : input;
     if (hardwareId(id) === '1a86:1235' || /\b(?:XInput|HyperStrike|Suiovoi|Marius|MH4|MH5|MHX)\b/i.test(product || ''))

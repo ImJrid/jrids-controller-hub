@@ -44,6 +44,10 @@ for (const [model, layout] of Object.entries({'MH4':'ps4','MH5':'ps5','MHX':'xbo
   assert.equal(automatic({model}, 'Xbox Wireless Controller'), layout);
 }
 for (const board of ['marius','hyperstrike','suiovoi']) assert.equal(automatic({board}, 'Xbox Wireless Controller'), '');
+for (const boardLayout of ['ps4','ps5'])
+  assert.equal(automatic({board:'suiovoi',model:'',boardLayout},'Xbox Wireless Controller'), boardLayout);
+assert.equal(automatic({board:'suiovoi',boardLayout:'xbox'},'Xbox Wireless Controller'),'');
+assert.equal(automatic({board:'marius',model:'MH5',boardLayout:'ps4'}),'ps5');
 assert.equal(automatic({key:'USB\\VID_1A86&PID_1235\\123',product:'Xbox Controller'}),'');
 assert.deepEqual(Object.keys(artwork).sort(), ['ps4','ps5','xbox']);
 assert.equal(automatic({key:'USB\\VID_045E&PID_0B12\\X',product:'Xbox Wireless Controller'}),'xbox');

@@ -31,7 +31,7 @@ if ($ShellPreview) {
     $channel = 'win-shell'
     $title = 'Jrids Controller Hub Shell Preview'
     $setupName = 'JridsControllerHubShellPreviewSetup.exe'
-    $version = '1.0.29-shell.2'
+    $version = '1.0.30-shell.1'
 }
 $resultPath = Join-Path $profile 'smoke-result.json'
 $testKey = Join-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' $packageId

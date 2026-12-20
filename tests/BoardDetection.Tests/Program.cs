@@ -6,7 +6,8 @@ if (args.Contains("--scan"))
 {
     // Diagnostics deliberately omit physical instance keys and serial numbers.
     Console.WriteLine(JsonSerializer.Serialize(ControllerBoards.Read().Select(d => new {
-        d.VendorId, d.ProductId, d.Product, d.Board, d.BoardLabel, Display = BoardModels.Describe(d)
+        d.VendorId, d.ProductId, d.Product, d.Board, d.BoardLabel, Display = BoardModels.Describe(d),
+        Layout = args.Contains("--layout") ? SuiovoiLayout.Read(d) : null
     }), new JsonSerializerOptions { WriteIndented = true }));
     return;
 }
@@ -73,6 +74,56 @@ Check(Model("0170","bb80","HS2-P4").Model == "HS2-P4", "HeliumStrike PS4");
 foreach (var ds in new[]{"DS4","DS5"})
     Check(Model("1209","4b14","SuiOvOi 8K "+ds+" Xinput").Model == "Suiovoi "+ds, "Different Suiovoi shells");
 Console.WriteLine("Board display, exact models, shared IDs and ambiguous XInput passed.");
+// The XInput USB product does not encode the Suiovoi variant. Test the
+// configuration response independently of the physical controller.
+var sui = new ControllerBoards.Device(@"USB\VID_1209&PID_4B14\UNIT02", "1209", "4b14",
+    "SuiOvOi Xinput", "suiovoi", "Suiovoi");
+var otherSui = sui with { Key = sui.Key + "B" };
+Check(SuiovoiLayout.Supports(sui) && !SuiovoiLayout.Supports(sample)
+    && !SuiovoiLayout.Supports(sui with { Product = "SuiOvOi Bootloader" })
+    && !SuiovoiLayout.Supports(sui with { Key = sample.Key }), "Only the exact controller interface may be queried");
+const ushort sequence = 0x1234;
+var hello = SuiovoiLayout.Hello(sequence);
+Check(hello.Length == 64 && hello.Take(8).SequenceEqual(new byte[]{0x53,0x5a,7,1,0,0,0x34,0x12})
+    && hello.Skip(8).All(b => b == 0), "Model query is exactly one empty HELLO request");
+var response = (byte[])hello.Clone();
+response[3] = 2;
+response[12] = 28;
+response[18] = 7;
+response[19] = 6;
+response[20] = 0x67;
+response[21] = 3;
+response[34] = 4;
+response[35] = 8;
+Check(SuiovoiLayout.Decode(response, sequence) == "ps4", "Model zero is PS4");
+response[32] = 1;
+Check(SuiovoiLayout.Decode(response, sequence) == "ps5", "Model one is PS5");
+Check(SuiovoiLayout.Decode(response, 2) == "" && SuiovoiLayout.Decode(response.AsSpan(0, 63), sequence) == "",
+    "Reject delayed and truncated responses");
+foreach (var offset in new[]{0,1,2,3,4,5,6,12,18,19,20,32,34,35})
+{
+    var broken = (byte[])response.Clone();
+    broken[offset] = 0xff;
+    Check(SuiovoiLayout.Decode(broken, sequence) == "", $"Ignore malformed or unsupported field {offset}");
+}
+var layouts = new BoardLayouts();
+int probes = 0;
+string Query(ControllerBoards.Device d) { probes++; return d == sui ? "ps4" : "ps5"; }
+layouts.Refresh([sui,otherSui], false, Query);
+Check(probes == 0 && layouts.For(sui) == "", "An active setup or polling session prevents a query");
+for (int i=0; i<10; i++) layouts.Refresh([sui,otherSui], true, Query);
+Check(probes == 2 && layouts.For(sui) == "ps4" && layouts.For(otherSui) == "ps5", "One query per connected unit");
+layouts.Refresh([sui], true, Query);
+Check(layouts.For(otherSui) == "" && layouts.For(sui) == "ps4", "Disconnect removes only the right variant");
+layouts.Refresh([], true, Query);
+Check(layouts.For(sui) == "", "No stale layout after disconnect");
+for(int i=0; i<10; i++)
+    layouts.Refresh([sui], true, _ => { probes++; throw new IOException(); });
+Check(probes == 4 && layouts.For(sui) == "", "A busy driver cannot trigger continuous probing");
+layouts.Refresh([], true, Query);
+layouts.Refresh([sui], true, Query);
+Check(probes == 5 && layouts.For(sui) == "ps4", "A new connection gets a fresh lookup");
+Console.WriteLine("Suiovoi two-variant replies, device isolation, reconnect, invalid replies and query limits passed.");
 var first = ShellColors.Identifier(sample);
 var second = ShellColors.Identifier(sample with { Key = sample.Key + "B" });
 Check(first.Length == 64 && first != second, "Distinct units of the same model");

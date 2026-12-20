@@ -78,6 +78,10 @@
                     <img id="home-controller-image" src="assets/overview-ps4.png" alt="" width="1536" height="1024" draggable="false"/>
                     <canvas id="shell-tint" width="0" height="0" aria-hidden="true" hidden></canvas>
                     <button type="button" class="launch-btn alt" id="shell-assign" hidden>Choose layout</button>
+                    <div id="shell-choices" role="group" aria-labelledby="shell-choice-label" hidden>
+                      <strong id="shell-choice-label">Which shell?</strong>
+                      <div id="shell-choices-row"></div>
+                    </div>
                     <button type="button" id="shell-edit" title="Edit shell appearance" aria-label="Edit controller shell appearance" aria-haspopup="dialog" aria-controls="shell-dialog">
                       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16 4.5 19.5 8M4 20l4.6-1L20.3 7.3a2.55 2.55 0 0 0-3.6-3.6L5 15.4z"/></svg>
                     </button>
@@ -85,7 +89,7 @@
                   <span id="home-controller-style">READY WHEN YOU ARE</span>
                 </div>
               </article>
-              <article class="overview-update"><div class="card-topline"><span class="eyebrow">HUB STATUS</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8M20 3v5h-5M12 7v5l3 2"/></svg></div><span class="version-display" id="home-version">1.0.29</span><p id="home-update-status" role="status">Checking for updates…</p><button class="text-action" type="button" data-view="settings">Manage updates <span aria-hidden="true">↗</span></button></article>
+              <article class="overview-update"><div class="card-topline"><span class="eyebrow">HUB STATUS</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8a9 9 0 1 0 0 8M20 3v5h-5M12 7v5l3 2"/></svg></div><span class="version-display" id="home-version">1.0.30</span><p id="home-update-status" role="status">Checking for updates…</p><button class="text-action" type="button" data-view="settings">Manage updates <span aria-hidden="true">↗</span></button></article>
             </div>
             <div class="section-heading"><h2>Your tools</h2><span>Find the right test for your setup.</span></div>
             <div class="quick-grid">
@@ -157,7 +161,7 @@
                 <div>
                   <p class="about-title">Jrids Controller Hub</p>
                   <p class="about-created">Created by Jrids</p>
-                  <p class="about-version" id="app-version">Version 1.0.29</p>
+                  <p class="about-version" id="app-version">Version 1.0.30</p>
                 </div>
               </div>
               <div class="update-row">
@@ -451,7 +455,12 @@
             </div>
             <div class="changelog-list">
               <article class="changelog-card">
-                <div class="changelog-version">1.0.29 <span>Latest</span></div>
+                <div class="changelog-version">1.0.30 <span>Latest</span></div>
+                <h2>Automatic shell detection on first connection</h2>
+                <p>Auto can now identify the PS4 or PS5 shell on supported Suiovoi boards over USB. If your HyperStrike or Suiovoi doesn’t report a layout, choose its picture on Overview once. The Hub remembers your choice for that controller on this PC.</p>
+              </article>
+              <article class="changelog-card">
+                <div class="changelog-version">1.0.29</div>
                 <h2>Customize your controller on Overview</h2>
                 <p>Use the pencil to choose a layout, shell finish and thumbstick color. The Hub remembers each identifiable controller on this PC. Auto follows the active controller when it can tell them apart. You can also choose the Stable or Test driver for Suiovoi.</p>
               </article>

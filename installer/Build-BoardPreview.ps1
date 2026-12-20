@@ -3,7 +3,7 @@ param(
     [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe'),
     [switch]$ShellPreview,
     [ValidatePattern('^\d+\.\d+\.\d+-[a-z]+\.\d+$')]
-    [string]$Version = $(if ($ShellPreview) { '1.0.29-shell.2' } else { '1.0.29-board.1' })
+    [string]$Version = $(if ($ShellPreview) { '1.0.30-shell.1' } else { '1.0.29-board.1' })
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent

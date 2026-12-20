@@ -6,7 +6,12 @@ internal sealed partial class HubForm
 {
     private bool _boardScanBusy;
     private string? _nextBoardScan;
-    private readonly ShellColors _shellColors = new(Path.Combine(HubProfile.Root, "ShellColors"));
+    private readonly BoardLayouts _layouts = new();
+    private readonly ShellColors _shellColors = new(Path.Combine(HubProfile.Root,
+#if SHELL_PREVIEW
+        PreviewDistribution.SmokeMode == "--test-shell-detect" ? "Fresh-" + Guid.NewGuid().ToString("N") :
+#endif
+        "ShellColors"));
     private HashSet<string> _shellIds = [];
 
     private void HandleShellColor(string id, int request, ShellColors.Finish? value)
@@ -39,13 +44,19 @@ internal sealed partial class HubForm
         _boardScanBusy = true;
         try
         {
-            var devices = await Task.Run(ControllerBoards.Read);
+            var canQuery = !_embedView.Visible && _livePollCancellation == null;
+            var devices = await Task.Run(() =>
+            {
+                var connected = ControllerBoards.Read();
+                _layouts.Refresh(connected, canQuery && !_updateLifetime.IsCancellationRequested);
+                return connected;
+            });
             var inventory = devices.Select(d => {
                 var description = BoardModels.Describe(d);
                 return new {
                     key = d.Key, vendorId = d.VendorId, productId = d.ProductId,
                     product = d.Product, board = description.Board, label = description.Name,
-                    model = description.Model, shellId = ShellColors.Identifier(d),
+                    model = description.Model, boardLayout = _layouts.For(d), shellId = ShellColors.Identifier(d),
                     portBound = d.Key.Split('\\').Last().Contains('&')
                 };
             }).ToArray();
