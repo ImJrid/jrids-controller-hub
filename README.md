@@ -2,9 +2,9 @@
 
 Test your controller, check USB polling and open board software on Windows 10 or 11 (64-bit). Created by [Jrids](https://x.com/imjrid).
 
-![Jrids Controller Hub 1.0.28 Overview with PS5 controller artwork, polling tools and software shortcuts](docs/screenshots/v1.0.28/overview-ps5-84491845.png)
+[Install](#install) · [View all screenshots](#screenshots)
 
-[View all screenshots](#screenshots)
+![Jrids Controller Hub 1.0.30 Overview with a Marius MH5, a Cherry Blossom PS5 shell, testing tools and board shortcuts](docs/screenshots/v1.0.30/overview.png)
 
 ## Install
 
@@ -17,30 +17,67 @@ The installer is unsigned, so Windows may show a publisher warning.
 
 ## What it includes
 
-- Controller testing for buttons, triggers, analog sticks and vibration
-- LivePoll for continuous USB readings and DeepPoll for an eight-second capture
-- Hyperstrike, Firebird, Suiovoi, Marius and Cluck Hub setup tools
-- Controller shops by board, theme colors and photo backgrounds
+- Test buttons, triggers, vibration, stick movement and circularity.
+- Check USB timing continuously with LivePoll or run an eight-second DeepPoll capture.
+- Choose a PS4, PS5 or Xbox layout and customize the shell and thumbstick colors.
+- Open board software, find controller shops and personalize the Hub with accent colors and photo backgrounds.
 
 ## Screenshots
 
-Controller connections, inputs and polling data are simulated. Select any screenshot to see it full size.
+Captured from Jrids Controller Hub **1.0.30** with simulated controller connections, inputs and USB readings. Select a screenshot to see it full size.
 
-| Controller tester | Software and Cluck Hub |
-| --- | --- |
-| ![Controller tester with circularity error percentages centered on both stick graphs](docs/screenshots/v1.0.28/tester-aa2b8603.png) | ![Board setup tools and Cluck Hub controller compatibility](docs/screenshots/v1.0.26/software-6eca18de.png) |
+### Controller tester
+
+Press buttons and squeeze the triggers to check their readings. Select **Test circularity** and rotate both sticks to see the average error in the center of each graph.
+
+![Controller tester with an Xbox input diagram, button pressure and centered circularity readings for both sticks](docs/screenshots/v1.0.30/controller-tester.png)
+
+### Controller layouts and shell colors
+
+Select the pencil on **Overview** to open **Shell appearance**. Leave **Physical layout** on **Auto** or choose the shell you use.
+
+| PS4 | PS5 | Xbox |
+| :---: | :---: | :---: |
+| ![PS4 layout on Overview with the edit pencil](docs/screenshots/v1.0.30/layout-ps4.png) | ![PS5 layout on Overview with the edit pencil](docs/screenshots/v1.0.30/layout-ps5.png) | ![Xbox layout on Overview with the edit pencil](docs/screenshots/v1.0.30/layout-xbox.png) |
+
+**Cherry Blossom** uses a white shell. **Translucent** lets you pick a color and adjust the transparency. The Hub saves your choices locally for each controller it can identify.
+
+| Cherry Blossom | Translucent |
+| :---: | :---: |
+| ![Shell appearance with Cherry Blossom selected on a white PS5 shell](docs/screenshots/v1.0.30/shell-cherry-blossom.png) | ![Shell appearance with a teal PS4 shell and the transparency slider at 80%](docs/screenshots/v1.0.30/shell-translucent.png) |
+
+### Board detection and software
+
+Overview shows the board name and physical shell separately. If the Hub recognizes your HyperStrike or Suiovoi board but can’t confirm the shell, choose the matching picture once. **Auto** remembers it on this PC.
+
+| Suiovoi with a detected PS4 shell | HyperStrike with a choice of layouts |
+| :---: | :---: |
+| ![Suiovoi on Overview with PS4 artwork and a shortcut to choose a driver](docs/screenshots/v1.0.30/suiovoi-auto.png) | ![HyperStrike on Overview offering PS4, PS5 and Xbox shell choices](docs/screenshots/v1.0.30/hyperstrike-layout.png) |
+
+**Software** highlights the detected board and provides shortcuts to HyperStrike, Firebird, Suiovoi, Marius and Cluck Hub.
+
+![Software page highlighting Suiovoi and listing supported GameSir, Leadjoy and Razer controllers in Cluck Hub](docs/screenshots/v1.0.30/board-software.png)
+
+### Controller shops
+
+Filter the directory by board to find compatible shops and their contact links.
+
+![Controller shops with all six listings and filters for HeliumStrike 2, Firebird, Suiovoi and Marius](docs/screenshots/v1.0.30/controller-shops.png)
+
+<details>
+<summary>More screenshots of setup, USB polling, updates and settings</summary>
+
+| Welcome | Polling tools |
+| :---: | :---: |
+| ![First launch and the steps to connect a controller](docs/screenshots/v1.0.30/welcome.png) | ![LivePoll and DeepPoll options with USB and administrator requirements](docs/screenshots/v1.0.30/polling.png) |
+| **Suiovoi drivers** | **Marius setup** |
+| ![Suiovoi Stable Driver and Test Driver choices](docs/screenshots/v1.0.30/suiovoi-drivers.png) | ![Marius Setup and seiðr launch buttons](docs/screenshots/v1.0.30/marius-setup.png) |
 | **LivePoll** | **DeepPoll** |
-| ![Simulated USB completion rate and graph](docs/screenshots/v1.0.26/livepoll-0d285667.png) | ![Example timing distribution from a simulated capture](docs/screenshots/v1.0.26/deeppoll-326168e1.png) |
-| **Polling** | **Controller shops** |
-| ![Continuous and eight-second polling options](docs/screenshots/v1.0.26/polling-2654e0cd.png) | ![All six controller shops and their supported boards, including Battle Beaver for Marius](docs/screenshots/v1.0.28/controller-shops-a2d681a3.png) |
-| **Marius on Overview** | **Marius setup** |
-| ![MH5 Analog example with a Marius setup shortcut](docs/screenshots/v1.0.28/overview-marius-786e513a.png) | ![Marius Setup and seiðr launch buttons](docs/screenshots/v1.0.26/marius-60eda0cf.png) |
-| **Hyperstrike** | **Firebird** |
-| ![Hyperstrike setup panel](docs/screenshots/v1.0.26/hyperstrike-79de0842.png) | ![Firebird setup panel](docs/screenshots/v1.0.26/firebird-ec612de3.png) |
-| **Suiovoi** | **Welcome** |
-| ![Suiovoi setup and USB tools](docs/screenshots/v1.0.26/suiovoi-a5f45948.png) | ![Getting started with Jrids Controller Hub](docs/screenshots/v1.0.26/welcome-868c1172.png) |
+| ![LivePoll graph with simulated USB completion rates and interval statistics](docs/screenshots/v1.0.30/livepoll.png) | ![DeepPoll timing distribution for a simulated eight-second capture](docs/screenshots/v1.0.30/deeppoll.png) |
 | **Updates** | **Settings** |
-| ![Release history for 1.0.28](docs/screenshots/v1.0.28/updates-66a06078.png) | ![Light theme, background and update controls](docs/screenshots/v1.0.28/settings-683d37dc.png) |
+| ![Update history showing the shell detection changes in 1.0.30](docs/screenshots/v1.0.30/updates.png) | ![Settings showing version 1.0.30, the Update button, accent colors and backgrounds](docs/screenshots/v1.0.30/settings.png) |
+
+</details>
 
 ## Socials
 
