@@ -2,7 +2,7 @@
 
 Test your controller, check USB polling and open board software on Windows 10 or 11 (64-bit). Created by [Jrids](https://x.com/imjrid).
 
-[Install](#install) · [View all screenshots](#screenshots)
+[Install](#install) · [View all screenshots](#screenshots) · [Polling rate](#polling-rate)
 
 ![Jrids Controller Hub 1.0.30 Overview with a Marius MH5, a Cherry Blossom PS5 shell, testing tools and board shortcuts](docs/screenshots/v1.0.30/overview.png)
 
@@ -32,6 +32,24 @@ Press buttons and squeeze the triggers to check their readings. Select **Test ci
 
 ![Controller tester with an Xbox input diagram, button pressure and centered circularity readings for both sticks](docs/screenshots/v1.0.30/controller-tester.png)
 
+### Polling rate
+
+Connect a wired controller, open **Polling** and choose a test. Allow the Windows administrator prompt when it appears.
+
+![LivePoll and DeepPoll options with USB and administrator requirements](docs/screenshots/v1.0.30/polling.png)
+
+#### LivePoll
+
+Watch the rolling USB completion rate on a 30-second graph. The readings below show interval jitter and the number of reports in the current window.
+
+![LivePoll graph with simulated USB completion rates and interval statistics](docs/screenshots/v1.0.30/livepoll.png)
+
+#### DeepPoll
+
+Run an eight-second capture to see the sample count and how the readings are distributed across polling rates.
+
+![DeepPoll timing distribution for a simulated eight-second capture](docs/screenshots/v1.0.30/deeppoll.png)
+
 ### Controller layouts and shell colors
 
 Select the pencil on **Overview** to open **Shell appearance**. Leave **Physical layout** on **Auto** or choose the shell you use.
@@ -58,26 +76,23 @@ Overview shows the board name and physical shell separately. If the Hub recogniz
 
 ![Software page highlighting Suiovoi and listing supported GameSir, Leadjoy and Razer controllers in Cluck Hub](docs/screenshots/v1.0.30/board-software.png)
 
+| Suiovoi drivers | Marius setup |
+| :---: | :---: |
+| ![Suiovoi Stable Driver and Test Driver choices](docs/screenshots/v1.0.30/suiovoi-drivers.png) | ![Marius Setup and seiðr launch buttons](docs/screenshots/v1.0.30/marius-setup.png) |
+
 ### Controller shops
 
 Filter the directory by board to find compatible shops and their contact links.
 
 ![Controller shops with all six listings and filters for HeliumStrike 2, Firebird, Suiovoi and Marius](docs/screenshots/v1.0.30/controller-shops.png)
 
-<details>
-<summary>More screenshots of setup, USB polling, updates and settings</summary>
+### Welcome, updates and settings
 
-| Welcome | Polling tools |
+![First launch and the steps to connect a controller](docs/screenshots/v1.0.30/welcome.png)
+
+| Updates | Settings |
 | :---: | :---: |
-| ![First launch and the steps to connect a controller](docs/screenshots/v1.0.30/welcome.png) | ![LivePoll and DeepPoll options with USB and administrator requirements](docs/screenshots/v1.0.30/polling.png) |
-| **Suiovoi drivers** | **Marius setup** |
-| ![Suiovoi Stable Driver and Test Driver choices](docs/screenshots/v1.0.30/suiovoi-drivers.png) | ![Marius Setup and seiðr launch buttons](docs/screenshots/v1.0.30/marius-setup.png) |
-| **LivePoll** | **DeepPoll** |
-| ![LivePoll graph with simulated USB completion rates and interval statistics](docs/screenshots/v1.0.30/livepoll.png) | ![DeepPoll timing distribution for a simulated eight-second capture](docs/screenshots/v1.0.30/deeppoll.png) |
-| **Updates** | **Settings** |
 | ![Update history showing the shell detection changes in 1.0.30](docs/screenshots/v1.0.30/updates.png) | ![Settings showing version 1.0.30, the Update button, accent colors and backgrounds](docs/screenshots/v1.0.30/settings.png) |
-
-</details>
 
 ## Socials
 
