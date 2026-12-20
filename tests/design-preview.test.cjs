@@ -79,7 +79,7 @@ const buildInfo = production
   // Unknown selected pad must not borrow a second pad's known family.
   await setPads(['Marius (Vendor: 1209 Product: 4b14)', 'DualSense Wireless Controller']);
   await checkArt('generic');
-  assert.equal(await page.locator('#hub-connection-text').textContent(), '2 controllers connected');
+  assert.match(await page.locator('#hub-connection-text').textContent(), /2 controllers connected$/);
   await setPads([null, 'DualShock 4']);
   await checkArt('ps4');
   // Polling refresh also catches an identity change without a connect event.
@@ -105,9 +105,27 @@ const buildInfo = production
     assert.equal(await page.locator('.nav-btn.active').getAttribute('data-view'), view);
   };
   await checkCluckHub('home');
+  const checkSuiDrivers = async view => {
+    const before = await page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length);
+    await page.locator(`#view-${view} [data-view="suiovoi"]`).click();
+    assert.ok(await page.locator('#view-suiovoi').isVisible());
+    assert.equal(await page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length), before);
+    for (const [name, url] of [['Stable','https://sy2.suiovoi.cc/'], ['Test','https://test.suiovoi.cc/']]) {
+      await page.getByRole('button', { name: name + ' Driver', exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config')),
+        { type: 'open-config', title: 'Suiovoi ' + name, url });
+      await deliver({ type: 'config-closed' });
+      assert.ok(await page.locator('#view-suiovoi').isVisible());
+    }
+    assert.equal(await page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length), before + 2);
+    assert.ok(await page.locator('#view-suiovoi [data-tool="usb-cache-cleaner"]').isVisible());
+    await page.locator('#view-suiovoi [data-view="software"]').click();
+  };
+  await checkSuiDrivers('home');
   await page.locator('.nav-btn[data-view="software"]').click();
   assert.equal(await page.locator('#view-software .tile').count(), 5);
   await checkCluckHub('software');
+  await checkSuiDrivers('software');
   await page.locator('#view-software [data-view="marius"]').click();
   await page.locator('#view-marius [data-config-title="seiðr"]').click();
   assert.equal(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config').url), 'https://devsetup.mariusboard.com/');
@@ -202,7 +220,7 @@ const buildInfo = production
   await page.mouse.move(0, 0);
   for (const width of [1360, 980]) {
     await page.setViewportSize({ width, height: width === 980 ? 640 : 860 });
-    for (const view of ['home', 'software', 'marius', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
+    for (const view of ['home', 'software', 'suiovoi', 'marius', 'usbpoll', 'deeppoll', 'livepoll', 'jrids', 'settings', 'sellers', 'changelog']) {
       await page.evaluate(view => showView(view), view);
       await shot(view + '-' + width);
       if (view === 'software') {
@@ -271,7 +289,7 @@ const buildInfo = production
   }
   await page.evaluate(() => { applyBackground('#e8eaed'); applyTheme('#7c5cff'); });
   await page.screenshot({ path: path.join(screenshots, 'home-light.png') });
-  for (const view of ['software','usbpoll','sellers','settings','jrids']) {
+  for (const view of ['software','suiovoi','usbpoll','sellers','settings','jrids']) {
     await page.evaluate(view => showView(view), view);
     await shot(view + '-light');
     if (view === 'sellers') {

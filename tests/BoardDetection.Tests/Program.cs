@@ -1,5 +1,6 @@
 using System.Text.Json;
 using JridsControllerHub;
+using Windows.Gaming.Input;
 
 if (args.Contains("--scan"))
 {
@@ -32,4 +33,13 @@ foreach (var item in observations.RootElement.EnumerateArray())
 foreach (var name in new[] { "Xbox 360 Controller for Windows", "Wireless Controller", "Microsoft", "Suiovoi compatible adapter", "Not SuiOvOi Xinput", "<script>SuiOvOi Xinput</script>", "Marius / Suiovoi", "Firebird" })
     Check(ControllerBoards.Identify("1209", "4b14", name) == "", "Generic, conflicting or untested names must stay unknown");
 Check(ControllerBoards.Label("untrusted") == "", "Unknown labels must not reach configuration links");
-Console.WriteLine("Board identity observations, shared IDs, exact name matching and unknown-device tests passed.");
+Check(!ControllerActivity.IsActive(new GamepadReading { LeftThumbstickY = .15, LeftTrigger = .04 }), "Idle stick noise");
+Check(ControllerActivity.IsActive(new GamepadReading { Buttons = GamepadButtons.A }), "Button activity");
+Check(ControllerActivity.IsActive(new GamepadReading { RightThumbstickX = -.8 }), "Negative stick activity");
+Check(ControllerActivity.IsActive(new GamepadReading { LeftTrigger = .7 }), "Trigger activity");
+Check(ControllerActivity.UniqueWiredInput([("1209:4b14", false, false), ("39ae:500a", true, false)]) == "39ae:500a", "One active wired controller");
+Check(ControllerActivity.UniqueWiredInput([("1209:4b14", true, false), ("39ae:500a", true, false)]) == null, "Simultaneous activity");
+Check(ControllerActivity.UniqueWiredInput([("1209:4b14", true, false), ("1209:4b14", false, false)]) == null, "Shared product IDs");
+Check(ControllerActivity.UniqueWiredInput([("1209:4b14", true, true)]) == null, "Wireless cannot select USB");
+Check(ControllerActivity.UniqueWiredInput([]) == null, "No active controller");
+Console.WriteLine("Board identities, exact name matching, wired input selection and ambiguous controller tests passed.");

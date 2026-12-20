@@ -8,15 +8,22 @@
     '02e3', '02e6', '02ea', '02fd', '02ff', '0719', '0b00', '0b05', '0b06',
     '0b0a', '0b12', '0b13', '0b20', '0b21', '0b22']);
 
-  function classify(identity) {
-    if (typeof identity !== 'string') return 'generic';
+  function hardwareId(identity) {
+    if (typeof identity !== 'string') return '';
     const value = identity.toLowerCase();
     const ids = value.match(/\bvid_([\da-f]{4})&pid_([\da-f]{4})(?![\da-f])/)
       || value.match(/\bvendor:\s*([\da-f]{4})\s+product:\s*([\da-f]{4})(?![\da-f])/)
       || value.match(/^([\da-f]{4})-([\da-f]{4})-/);
+    return ids ? ids[1] + ':' + ids[2] : '';
+  }
+
+  function classify(identity) {
+    if (typeof identity !== 'string') return 'generic';
+    const value = identity.toLowerCase();
+    const [vendor, product] = hardwareId(value).split(':');
     // Exact known IDs take precedence over potentially misleading friendly names.
-    if (ids?.[1] === '054c') return sony.get(ids[2]) || 'generic';
-    if (ids?.[1] === '045e' && xbox.has(ids[2])) return 'xbox';
+    if (vendor === '054c') return sony.get(product) || 'generic';
+    if (vendor === '045e' && xbox.has(product)) return 'xbox';
     const families = [
       /\b(?:dualsense|dual\s+sense|ps5|playstation\s*5)\b/.test(value) && 'ps5',
       /\b(?:dualshock\s*4|dual\s+shock\s*4|ps4|playstation\s*4)\b/.test(value) && 'ps4',
@@ -32,7 +39,7 @@
     ps4: Object.freeze({ src: 'assets/overview-ps4.png', label: 'PS4 STYLE' }),
     xbox: Object.freeze({ src: 'assets/overview-xbox.png', label: 'XBOX / XINPUT STYLE' })
   });
-  const api = Object.freeze({ classify, artwork });
+  const api = Object.freeze({ classify, artwork, hardwareId });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.ControllerArt = api;
 })();

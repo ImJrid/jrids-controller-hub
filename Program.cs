@@ -129,6 +129,8 @@ internal sealed partial class HubForm : Form
 
     protected override void WndProc(ref Message m)
     {
+        const int wmDeviceChange = 0x0219;
+        const int dbtDevnodesChanged = 0x0007;
         const int wmNcHitTest = 0x84;
         const int htLeft = 10;
         const int htRight = 11;
@@ -139,6 +141,12 @@ internal sealed partial class HubForm : Form
         const int htBottomLeft = 16;
         const int htBottomRight = 17;
         const int grip = 8;
+
+        // Windows broadcasts this even before a new pad is exposed to the Gamepad API.
+        // Request a fresh controller-only inventory, never enumerate devices in WndProc.
+        if (m.Msg == wmDeviceChange && m.WParam == dbtDevnodesChanged &&
+            !Disposing && !IsDisposed && _webView?.CoreWebView2 is { } hub)
+            hub.PostWebMessageAsJson("""{"type":"devices-changed"}""");
 
         if (m.Msg == wmNcHitTest && WindowState == FormWindowState.Normal)
         {
@@ -248,6 +256,14 @@ internal sealed partial class HubForm : Form
         if (type == "controller-boards" && !string.IsNullOrWhiteSpace(toolId) && toolId.Length <= 80)
         {
             _ = ReadControllerBoardsAsync(toolId);
+            return;
+        }
+
+        if (type == "controller-activity" && !string.IsNullOrWhiteSpace(toolId) && toolId.Length <= 80)
+        {
+            var hardware = ControllerActivity.CurrentHardware();
+            if (hardware != null)
+                PostWebJson(new { type, id = toolId, hardware });
             return;
         }
 
@@ -609,7 +625,7 @@ internal sealed partial class HubForm : Form
         _configTitle.Text = $"{(string.IsNullOrWhiteSpace(title) ? "Configuration" : title).ToUpperInvariant()} CONFIG";
         _configActionId = uri.Host.ToLowerInvariant() switch
         {
-            "sy2.suiovoi.cc" => "usb-cache-cleaner",
+            "sy2.suiovoi.cc" or "test.suiovoi.cc" => "usb-cache-cleaner",
             "setup.mariusheier.com" => "marius-update",
             "update.mariusheier.com" => "marius-setup",
             "devsetup.mariusboard.com" => "marius-setup",

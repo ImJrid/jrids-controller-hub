@@ -67,7 +67,7 @@
         </aside>
 
         <main class="content">
-          <div class="workspace-bar"><span class="workspace-name">JRIDS / CONTROLLER HUB</span><span class="connection-chip" id="hub-connection" data-state="waiting"><i></i><span id="hub-connection-text">No controller detected</span></span></div>
+          <div class="workspace-bar"><span class="workspace-name">JRIDS / CONTROLLER HUB</span><span class="connection-chip" id="hub-connection" data-state="waiting" role="status"><i></i><span id="hub-connection-text">No controller detected</span></span></div>
           <section id="view-home" class="view active">
             <div class="page-head"><div><p class="kicker">YOUR WORKSPACE</p><h1>Overview</h1><p class="page-subtitle">One place to tune, test and check your controller.</p></div><span class="preview-tag" data-design-preview hidden>Design preview</span></div>
             <div class="overview-grid">
@@ -87,7 +87,7 @@
             <div class="software-shortcuts">
               <button type="button" data-config-url="https://hs2.evua.cc/connect" data-config-title="Hyperstrike"><img class="logo-lift" src="assets/hyperstrike-logo.png" alt=""/><span>Hyperstrike</span><b>↗</b></button>
               <button type="button" data-config-url="https://bzl-web.com/tool/firebird/" data-config-title="Firebird"><img src="assets/firebird-logo.png" alt=""/><span>Firebird</span><b>↗</b></button>
-              <button type="button" data-config-url="https://sy2.suiovoi.cc/" data-config-title="Suiovoi"><img src="assets/suiovoi-logo.png" alt=""/><span>Suiovoi</span><b>↗</b></button>
+              <button type="button" data-view="suiovoi"><img src="assets/suiovoi-logo.png" alt=""/><span>Suiovoi</span><b>↗</b></button>
               <button type="button" data-view="marius"><span class="marius-mark">M</span><span>Marius</span><b>↗</b></button>
               <button type="button" data-config-url="https://gs.evua.cc/#/connect" data-config-title="Cluck Hub"><img src="assets/cluck-hub.svg" alt=""/><span>Cluck Hub</span><b>↗</b></button>
             </div>
@@ -98,9 +98,9 @@
             </div>
             <div class="section-heading"><h2>Board software</h2></div>
             <div class="software-grid">
-              <button class="tile" type="button" data-config-url="https://hs2.evua.cc/connect" data-config-title="Hyperstrike">
+              <button class="tile" type="button" data-board-tool="hyperstrike" data-config-url="https://hs2.evua.cc/connect" data-config-title="Hyperstrike">
                 <span class="tile-icon"><img class="logo-lift" src="assets/hyperstrike-logo.png" alt=""/></span>
-                <span class="tile-copy"><strong>Hyperstrike</strong><span>Open the Hyperstrike configurator.</span></span>
+                <span class="tile-copy"><strong>Hyperstrike <small class="detected-label" hidden>Detected</small></strong><span>Open the Hyperstrike configurator.</span></span>
                 <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
               <button class="tile" type="button" data-config-url="https://bzl-web.com/tool/firebird/" data-config-title="Firebird">
@@ -108,14 +108,14 @@
                 <span class="tile-copy"><strong>Firebird</strong><span>Adjust your Firebird board settings.</span></span>
                 <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
-              <button class="tile" type="button" data-config-url="https://sy2.suiovoi.cc/" data-config-title="Suiovoi">
+              <button class="tile" type="button" data-board-tool="suiovoi" data-view="suiovoi">
                 <span class="tile-icon"><img src="assets/suiovoi-logo.png" alt=""/></span>
-                <span class="tile-copy"><strong>Suiovoi</strong><span>Open the web driver and USB tools.</span></span>
+                <span class="tile-copy"><strong>Suiovoi <small class="detected-label" hidden>Detected</small></strong><span>Choose the Stable or Test driver.</span></span>
                 <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
-              <button class="tile" type="button" data-view="marius">
+              <button class="tile" type="button" data-board-tool="marius" data-view="marius">
                 <span class="tile-icon"><span class="marius-mark">M</span></span>
-                <span class="tile-copy"><strong>Marius</strong><span>Choose Marius Setup or seiðr.</span></span>
+                <span class="tile-copy"><strong>Marius <small class="detected-label" hidden>Detected</small></strong><span>Choose Marius Setup or seiðr.</span></span>
                 <svg class="go-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
               </button>
             </div>
@@ -214,7 +214,8 @@
                 <p class="page-subtitle">Check button presses, trigger travel and stick movement.</p></div>
               <span class="head-meta"><i class="status-dot" id="pad-status-dot"></i><span id="pad-status-text">Waiting for input</span></span>
             </div>
-            <div class="ht-body" id="ht-body"></div>
+              <label class="board-picker tester-picker" id="tester-picker" hidden>Tester input<select id="tester-select"></select></label>
+              <div class="ht-body" id="ht-body"></div>
             <template id="tester-waiting">
               <article class="controller-hero tester-start">
                 <div class="hero-copy"><p class="eyebrow">Input monitor</p><h2>Press a button to begin</h2>

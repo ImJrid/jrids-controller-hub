@@ -32,13 +32,14 @@ const TOOLS = {
   suiovoi: {
     title: "Suiovoi",
     kicker: "Setup",
-    blurb: "Open Suiovoi configuration directly inside Jrids Controller Hub.",
+    blurb: "Use Stable for everyday play. Test lets you try new features that may still have bugs.",
     url: "https://sy2.suiovoi.cc/",
+    testUrl: "https://test.suiovoi.cc/",
     logo: "assets/suiovoi-logo.png",
     logoClass: "",
     helper: {
       title: "USB Cache Cleaner",
-      blurb: "You don't need this if the web driver connects. Only run it if you can't connect.",
+      blurb: "Only run this if the driver can’t connect to your controller.",
       tool: "usb-cache-cleaner",
       button: "Run USB Cache Cleaner",
     },
@@ -228,10 +229,11 @@ function renderLaunchView(id) {
     </div>
     <div class="launch-card">
       <div class="launch-copy">
-        <h2>Controller setup</h2>
+        <h2>${tool.testUrl ? "Choose a driver" : "Controller setup"}</h2>
         <p>${tool.blurb}</p>
         <div class="launch-actions">
-          <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}">${id === "marius" ? "Launch Setup" : "Open config"}</button>
+          <button class="launch-btn" type="button" data-config-url="${tool.url}" data-config-title="${tool.title}${tool.testUrl ? " Stable" : ""}">${tool.testUrl ? "Stable Driver" : id === "marius" ? "Launch Setup" : "Open config"}</button>
+          ${tool.testUrl ? `<button class="launch-btn alt" type="button" data-config-url="${tool.testUrl}" data-config-title="${tool.title} Test">Test Driver</button>` : ""}
           ${tool.updateUrl && id !== "marius" ? `<button class="launch-btn alt" type="button" data-config-url="${tool.updateUrl}" data-config-title="${tool.title} Update">Open update</button>` : ""}
           ${id === "marius" ? '<button class="launch-btn" type="button" data-config-url="https://devsetup.mariusboard.com/" data-config-title="seiðr">Launch seiðr</button>' : ""}
         </div>
@@ -240,7 +242,7 @@ function renderLaunchView(id) {
           <h3>${tool.helper.title}</h3>
           <p>${tool.helper.blurb}</p>
           <div class="launch-actions">
-            <button class="launch-btn" type="button" data-tool="${tool.helper.tool}">${tool.helper.button}</button>
+            <button class="launch-btn alt" type="button" data-tool="${tool.helper.tool}">${tool.helper.button}</button>
           </div>
         </div>` : ""}
       </div>
@@ -946,8 +948,65 @@ function paintController(pad) {
   });
 }
 
+const inputPicker = document.getElementById("tester-select");
+const padKey = pad => `${pad.index}:${pad.id}`;
+const availablePads = () => [...(navigator.getGamepads?.() || [])].filter(pad => pad && pad.connected !== false);
+let activePad = "", pinnedPad = "", padKeys = [];
+const previousInput = new Map();
+
+function selectedPad(pads) {
+  return pads.find(pad => padKey(pad) === (pinnedPad || activePad)) || pads[0] || null;
+}
+
+function setTesterChoice(value) {
+  pinnedPad = inputPicker.value = value;
+}
+
+inputPicker.addEventListener("change", () => {
+  setTesterChoice(inputPicker.value);
+  window.dispatchEvent(new Event("tester-selection"));
+});
+
+function newInput(pad) {
+  // The browser may mutate a Gamepad object in place. Store the control states,
+  // not its timestamp (which can advance on every idle report).
+  const key = padKey(pad);
+  const last = previousInput.get(key) || { buttons: [], sticks: false };
+  let changed = false;
+  for (let i = 0; i < pad.buttons.length; i++) {
+    const down = pad.buttons[i].pressed || pad.buttons[i].value > .5;
+    if (down && !last.buttons[i]) changed = true;
+    last.buttons[i] = down;
+  }
+  let deflection = 0;
+  for (let i = 0; i < Math.min(pad.axes.length, 4); i++)
+    deflection = Math.max(deflection, Math.abs(pad.axes[i]));
+  if (deflection > .55 && !last.sticks) {
+    changed = true;
+    last.sticks = true;
+  } else if (deflection < .25) last.sticks = false;
+  previousInput.set(key, last);
+  return changed;
+}
+
 function connectedPad() {
-  return [...(navigator.getGamepads?.() || [])].find(Boolean) || null;
+  const pads = availablePads();
+  if (pads.length !== padKeys.length || pads.some((pad, i) => padKey(pad) !== padKeys[i])) {
+    padKeys = pads.map(padKey);
+    for (const key of previousInput.keys()) if (!padKeys.includes(key)) previousInput.delete(key);
+    if (!padKeys.includes(pinnedPad)) pinnedPad = "";
+    if (!padKeys.includes(activePad)) activePad = padKeys[0] || "";
+    inputPicker.replaceChildren(new Option("Auto · follow input", ""),
+      ...pads.map(pad => new Option(`${pad.index + 1} · ${padTitle(pad.id).big}`, padKey(pad))));
+    inputPicker.value = pinnedPad;
+    document.getElementById("tester-picker").hidden = pads.length < 2;
+  }
+  const moved = pads.filter(newInput);
+  if (moved.length === 1) {
+    activePad = padKey(moved[0]);
+    window.dispatchEvent(new CustomEvent("controller-input", { detail: moved[0].id }));
+  }
+  return selectedPad(pads);
 }
 
 function hypot(x, y) {
@@ -1245,11 +1304,13 @@ function renderTester() {
   if (r1) r1.textContent = ry.toFixed(5);
 }
 
-window.addEventListener("gamepadconnected", () => {
-  uiKey = "";
-});
-window.addEventListener("gamepaddisconnected", () => {
-  uiKey = "";
+window.addEventListener("gamepaddisconnected", event => {
+  if (!event.gamepad) return;
+  const key = padKey(event.gamepad);
+  previousInput.delete(key);
+  if (key === (pinnedPad || activePad)) uiKey = "";
+  if (key === pinnedPad) pinnedPad = inputPicker.value = "";
+  if (key === activePad) activePad = "";
 });
 
 requestAnimationFrame(function loop() {

@@ -2,7 +2,7 @@ param(
     [string]$OutputRoot = (Join-Path $PSScriptRoot ('../../board-preview-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
     [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe'),
     [ValidatePattern('^\d+\.\d+\.\d+-[a-z]+\.\d+$')]
-    [string]$Version = '1.0.25-board.1'
+    [string]$Version = '1.0.29-board.1'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent

@@ -8,7 +8,7 @@ const production = process.argv.includes('--production');
 const productionVersion = fs.readFileSync(path.join(__dirname, '../JridsControllerHub.csproj'), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
 const buildInfo = production
   ? { version: productionVersion, boards: false, test: false, title: 'Jrids Controller Hub' }
-  : { version: '1.0.25-board.1', boards: true, test: true, title: 'Jrids Controller Hub Board Preview' };
+  : { version: '1.0.29-board.1', boards: true, test: true, title: 'Jrids Controller Hub Board Preview' };
 const observations = require('./board-observations.json');
 const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.productId}\\TEST`,
   product: o.usbProduct, board: o.board }));
@@ -65,8 +65,40 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     await reply([devices[0], devices[2]]);
     assert.equal(await boardText(), 'Board: Marius');
     assert.equal(await page.locator('#home-controller-picker').isVisible(), true);
+    assert.equal(await page.inputValue('#home-controller-select'), '');
+    const setInput = async (index, axis, button = false) => page.evaluate(({index, axis, button}) => {
+      window.testPads[index].axes[0] = axis;
+      window.testPads[index].buttons[0] = { pressed: button, value: +button };
+      renderTester();
+    }, { index, axis, button });
+    await page.evaluate(() => {
+      window.testPads = ['MH5 (Vendor: 39ae Product: 500a)', 'Sui (Vendor: 1209 Product: 4b14)']
+        .map((id, index) => ({ id, index, connected: true, buttons: [{ value: 0, pressed: false }], axes: [0,0,0,0] }));
+      renderTester();
+    });
+    await setInput(1, .12);
+    assert.equal(await boardText(), 'Board: Marius', 'Small stick drift cannot change boards');
+    await setInput(1, -.8);
+    assert.equal(await boardText(), 'Board: Suiovoi');
+    assert.equal(await page.locator('#ht-index').textContent(), '1');
+    assert.equal(await page.locator('#home-board-setup').getAttribute('data-config-url'), null);
+    await page.locator('#home-board-setup').click();
+    assert.ok(await page.locator('#view-suiovoi').isVisible());
+    await page.locator('#view-suiovoi [data-view="software"]').click();
+    assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'suiovoi');
+    await setInput(0, 0, true);
+    assert.equal(await boardText(), 'Board: Marius');
+    assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'marius');
+    assert.equal(await page.locator('#home-board-setup').getAttribute('data-view'), null);
+    await setInput(1, -.78);
+    assert.equal(await boardText(), 'Board: Marius', 'A held stick must not switch back');
+    await page.locator('.nav-btn[data-view="home"]').click();
     await page.selectOption('#home-controller-select', devices[0].key);
     assert.equal(await boardText(), 'Board: Suiovoi');
+    await setInput(0, 0);
+    await setInput(0, 0, true);
+    assert.equal(await boardText(), 'Board: Suiovoi', 'Manual USB selection takes priority');
+    assert.equal(await page.locator('#ht-index').textContent(), '1', 'A unique USB lock also selects the matching tester input');
     await reply([devices[2], devices[0]]);
     assert.equal(await boardText(), 'Board: Suiovoi');
     for (const width of [980, 1360]) {
@@ -74,6 +106,50 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
       assert.equal(await page.evaluate(() => document.querySelector('.content').scrollWidth <= document.querySelector('.content').clientWidth + 1), true);
     }
     await page.screenshot({ path: path.join(shots, 'multiple-controllers.png') });
+    await page.selectOption('#home-controller-select', '');
+    assert.equal(await page.inputValue('#tester-select'), '');
+    await page.evaluate(() => showView('jrids'));
+    await page.selectOption('#tester-select', { index: 1 });
+    assert.equal(await boardText(), 'Board: Marius', 'A tester lock selects a uniquely matching board');
+    await page.selectOption('#tester-select', '');
+    assert.equal(await page.inputValue('#home-controller-select'), '');
+    await page.evaluate(() => showView('home'));
+    await page.evaluate(() => {
+      for (const p of window.testPads) {
+        p.id = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+        p.axes[0] = 0;
+        p.buttons[0] = { pressed:false, value:0 };
+      }
+      renderTester();
+    });
+    const lastActivity = () => page.evaluate(() => window.messages.findLast(m => m.type === 'controller-activity').id);
+    await setInput(0, 0, true);
+    const oldId = await lastActivity();
+    await setInput(0, 0);
+    await setInput(1, 0, true);
+    await deliver({ type: 'controller-activity', id: await lastActivity(), hardware: '1209:4b14' });
+    assert.equal(await boardText(), 'Board: Suiovoi');
+    await deliver({ type: 'controller-activity', id: oldId, hardware: '39ae:500a' });
+    assert.equal(await boardText(), 'Board: Suiovoi', 'Late XInput activity must be discarded');
+    await page.evaluate(() => showView('jrids'));
+    await page.selectOption('#tester-select', { index: 1 });
+    await setInput(1, 0);
+    await setInput(1, .8);
+    assert.equal(await page.locator('#ht-index').textContent(), '0', 'Tester lock must keep its own index');
+    await page.selectOption('#tester-select', '');
+    await page.waitForFunction(() => document.getElementById('ht-index').textContent === '1');
+    await page.evaluate(() => showView('software'));
+    await deliver({ type: 'devices-changed' });
+    assert.equal(await page.locator('.tile.detected').count(), 0);
+    await reply([devices[1]]);
+    assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'hyperstrike');
+    assert.match(await page.locator('#hub-connection-text').textContent(), /Hyperstrike/);
+    assert.ok(await page.locator('#view-software').isVisible(), 'Swapping cannot launch or change pages');
+    await page.screenshot({ path: path.join(shots, 'software-auto.png') });
+    await page.evaluate(() => {
+      window.testPads = [{ id: 'DualSense', connected: true, index: 0, buttons: [], axes: [] }];
+      showView('home');
+    });
     // Name is literal text; generic/new firmware does not inherit the old board.
     await reply([{ ...devices[0], product: '<img src=x onerror=alert(1)>', board: '' }]);
     assert.equal(await boardText(), 'Board: Unknown');
@@ -110,16 +186,23 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     await reply([]);
     assert.equal(await boardText(), 'Board: —');
     assert.equal(await page.locator('#hub-connection-text').textContent(), 'No controller detected');
-    // No background inventory timer while the user is in another tool.
+    // Windows notifications still work outside Overview, without a fast scan loop.
     await page.evaluate(() => showView('settings'));
     const count = await page.evaluate(() => window.messages.length);
     await page.waitForTimeout(1500);
     assert.equal(await page.evaluate(() => window.messages.length), count);
-    await page.evaluate(() => { showView('home'); window.dispatchEvent(new Event('pagehide')); });
+    await deliver({ type: 'devices-changed' });
+    await reply([devices[0]]);
+    assert.equal(await boardText(), 'Board: Suiovoi');
+    await page.evaluate(() => {
+      showView('home');
+      window.dispatchEvent(new Event('gamepaddisconnected'));
+      window.dispatchEvent(new Event('pagehide'));
+    });
     const closedCount = await page.evaluate(() => window.messages.length);
     await page.waitForTimeout(1500);
     assert.equal(await page.evaluate(() => window.messages.length), closedCount);
     assert.deepEqual(errors, []);
-    console.log('Board UI passed: three identities, correct USB target/setup, multiple devices, swaps, unknown names, disconnect, stale/error expiry, recovery, layout and shutdown.');
+    console.log('Board UI passed: driver chooser, active pad, drift, manual locks, XInput, hot swaps, USB identity, stale/error expiry, layout and shutdown.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

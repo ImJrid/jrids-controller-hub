@@ -391,6 +391,8 @@ h1 {
   min-height: 106px;
 }
 .tile .go-arrow { color: var(--muted); transition: transform .15s; }
+.tile.detected { border-color: var(--ink-accent); background-image: var(--tint); }
+.detected-label { margin-left: 6px; font-size: 10px; font-weight: 600; color: var(--ink-accent); }
 .tile-icon {
   width: 48px;
   height: 48px;
@@ -426,6 +428,7 @@ h1 {
 .launch-helper { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
 .launch-art { width: 30%; display: grid; place-items: center; }
 .launch-art img { width: 96px; height: 96px; object-fit: contain; }
+#view-suiovoi .launch-art img { border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
 .launch-art .marius-mark { width: 76px; height: 76px; border-radius: 16px; font-size: 42px; }
 
 .launch-actions {
@@ -719,7 +722,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 .content { padding: 0 32px 30px; }
 .workspace-bar { display: flex; justify-content: space-between; align-items: center; min-height: 50px; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
 .workspace-name { font-size: 9px; letter-spacing: .16em; color: var(--muted); }
-.connection-chip { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.connection-chip { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); min-width: 0; max-width: 65%; }
+.connection-chip i { flex-shrink: 0; }
+#hub-connection-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .connection-chip i, .chart-heading i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); display: inline-block; }
 .connection-chip[data-state="connected"] i { background: #36c78b; box-shadow: 0 0 0 3px #36c78b14; }
 .page-head { margin-bottom: 20px; align-items: center; }
@@ -737,6 +742,7 @@ h1 { font: 600 32px/1.12 var(--font); text-transform: none; letter-spacing: -.04
 .board-caption { display: block; font-size: 12px; color: var(--text); line-height: 1.5; margin-top: 14px; }
 .board-picker { display: block; font-size: 10px; color: var(--muted); margin-top: 12px; }
 .board-picker select { display: block; width: 100%; max-width: 350px; margin-top: 6px; }
+.tester-picker { margin: 0 0 14px; }
 .board-picker[hidden], #home-board-setup[hidden] { display: none; }
 .hero-copy .launch-actions { margin-top: 22px; gap: 8px; }
 .launch-btn { color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 7px; font-size: 11px; padding: 11px 16px; letter-spacing: .01em; text-transform: none; min-height: 38px; }

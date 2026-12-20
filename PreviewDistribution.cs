@@ -29,7 +29,7 @@ internal static class PreviewDistribution
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
 #if BOARD_PREVIEW
-        if (args.Length == 1 && args[0] == "--test-board-smoke") SmokeMode = args[0];
+        if (args.Length == 1 && args[0] is "--test-board-smoke" or "--test-suiovoi") SmokeMode = args[0];
 #endif
 #if BOARD_PREVIEW || DESIGN_PREVIEW
         if (args.Length == 1 && args[0] == "--test-cluck-hub") SmokeMode = args[0];
@@ -122,6 +122,38 @@ internal sealed partial class HubForm
             }
 #endif
 #if BOARD_PREVIEW
+            if (PreviewDistribution.SmokeMode == "--test-suiovoi")
+            {
+                await _webView.CoreWebView2.ExecuteScriptAsync("""
+                    document.getElementById('welcome-start').click();
+                    document.querySelector('#view-home [data-view="suiovoi"]').click();
+                    """);
+                foreach (var (name, host) in new[] { ("Stable", "sy2.suiovoi.cc"), ("Test", "test.suiovoi.cc") })
+                {
+                    var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    void OnLoad(object? _, CoreWebView2NavigationCompletedEventArgs args)
+                    {
+                        if (_embedView.Source?.Host == host)
+                            loaded.TrySetResult(args.IsSuccess && args.HttpStatusCode == 200);
+                    }
+                    _embedView.NavigationCompleted += OnLoad;
+                    try
+                    {
+                        await _webView.CoreWebView2.ExecuteScriptAsync(
+                            $"document.querySelector('#view-suiovoi [data-config-title=\"Suiovoi {name}\"]').click()");
+                        if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(12)) ||
+                            !_configAction.Visible || _configActionId != "usb-cache-cleaner" ||
+                            _configTitle.Text != $"SUIOVOI {name.ToUpperInvariant()} CONFIG")
+                            throw new InvalidOperationException($"Failed to open the {name} driver with USB tools.");
+                    }
+                    finally { _embedView.NavigationCompleted -= OnLoad; }
+                    CloseConfig();
+                }
+                PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                    drivers = new[] { "Stable", "Test" } });
+                Close();
+                return;
+            }
             if (PreviewDistribution.SmokeMode == "--test-board-smoke")
             {
                 // Real Windows device -> native message -> packaged dashboard.

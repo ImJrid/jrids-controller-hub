@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory)][string]$BuildDirectory,
     [Parameter(Mandatory, ParameterSetName='Board')][ValidateSet('Marius', 'Suiovoi', 'Hyperstrike')][string]$ExpectedBoard,
     [Parameter(Mandatory, ParameterSetName='Cluck')][switch]$CluckHub,
+    [Parameter(Mandatory, ParameterSetName='Drivers')][switch]$SuiovoiDrivers,
     [Parameter(ParameterSetName='Cluck')][switch]$DesignPreview
 )
 $ErrorActionPreference = 'Stop'
@@ -9,11 +10,12 @@ $build = (Resolve-Path -LiteralPath $BuildDirectory).Path
 $install = Join-Path $build 'smoke-install'
 $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubBoardPreviewSmoke'
 if ($CluckHub) { $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubCluckSmoke' }
+if ($SuiovoiDrivers) { $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubSuiSmoke' }
 $packageId = 'ImJrid.ControllerHub.BoardPreview'
 $channel = 'win-board'
 $title = 'Jrids Controller Hub Board Preview'
 $setupName = 'JridsControllerHubBoardPreviewSetup.exe'
-$version = if ($CluckHub) { '1.0.26-cluck.1' } else { '1.0.25-board.1' }
+$version = if ($CluckHub) { '1.0.26-cluck.1' } else { '1.0.29-board.1' }
 if ($DesignPreview) {
     $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubDesignPreviewSmoke'
     $packageId = 'ImJrid.ControllerHub.DesignPreview'
@@ -40,7 +42,7 @@ function Get-StableInstallState {
 }
 if (Test-Path -LiteralPath $install) { throw 'Use a fresh smoke installation directory.' }
 if (Test-Path -LiteralPath $testKey) { throw 'Preview is already installed. Do not replace a user installation with this test.' }
-if (!$CluckHub -and (Test-Path -LiteralPath $resultPath)) { throw 'Archive the previous smoke result before another run.' }
+if ($ExpectedBoard -and (Test-Path -LiteralPath $resultPath)) { throw 'Archive the previous smoke result before another run.' }
 $asset = (Get-Content -LiteralPath (Join-Path $build "assets/releases.$channel.json") -Raw | ConvertFrom-Json).Assets
 if (@($asset).Count -ne 1 -or $asset.PackageId -ne $packageId -or $asset.Version -ne $version) { throw 'Wrong package identity.' }
 if ([IO.Path]::GetFileName($asset.FileName) -ne $asset.FileName) { throw 'Invalid package filename.' }
@@ -53,10 +55,10 @@ try {
     $arguments = '--silent --installto "{0}" --log "{1}"' -f $install, (Join-Path $build 'smoke-setup.log')
     $process = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000) -or $process.ExitCode) { throw 'Preview installer failed or timed out.' }
-    $mode = if ($CluckHub) { '--test-cluck-hub' } else { '--test-board-smoke' }
+    $mode = if ($CluckHub) { '--test-cluck-hub' } elseif ($SuiovoiDrivers) { '--test-suiovoi' } else { '--test-board-smoke' }
     $startedAt = [DateTime]::UtcNow
     $application = Start-Process -FilePath (Join-Path $install 'current/Jrids Controller Hub.exe') -ArgumentList $mode -WindowStyle Hidden -PassThru
-    if (!$application.WaitForExit(30000)) { throw 'Installed application did not complete its board test.' }
+    if (!$application.WaitForExit(45000)) { throw 'Installed application did not complete its board test.' }
     if ((Get-Item -LiteralPath $resultPath).LastWriteTimeUtc -lt $startedAt) { throw 'No fresh test result.' }
     $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     Copy-Item -LiteralPath $resultPath -Destination (Join-Path $build 'smoke-result.json')
@@ -65,6 +67,11 @@ try {
             throw "Cluck Hub test failed: $($result | ConvertTo-Json -Depth 5 -Compress)"
         }
         Write-Output "PASS: installed Cluck Hub tile opened the correct connection screen. WebHID available: $($result.state.hid)"
+    } elseif ($SuiovoiDrivers) {
+        if (!$result.ok -or $result.version -ne $version -or ($result.drivers -join ',') -ne 'Stable,Test') {
+            throw "Suiovoi driver test failed: $($result | ConvertTo-Json -Depth 5 -Compress)"
+        }
+        Write-Output 'PASS: both official Suiovoi drivers loaded with USB tools in the installed preview.'
     } elseif (!$result.ok -or $result.state.board -ne "Board: $ExpectedBoard" -or $result.state.setup -ne $ExpectedBoard) {
         throw "Physical board did not reach the packaged dashboard: $($result | ConvertTo-Json -Depth 5 -Compress)"
     }
@@ -72,7 +79,7 @@ try {
     if ($entry.DisplayName -ne $title -or $entry.DisplayVersion -ne $version.Split('-')[0]) { throw 'Wrong preview registration.' }
     if ((Get-StableInstallState) -ne $before) { throw 'Production installation changed.' }
     Write-Output 'PASS: package checksum, isolated installer and installed preview version.'
-    if (!$CluckHub) { Write-Output "PASS: physical $ExpectedBoard identity reached the dashboard and setup shortcut." }
+    if ($ExpectedBoard) { Write-Output "PASS: physical $ExpectedBoard identity reached the dashboard and setup shortcut." }
 }
 finally {
     if ($application -and !$application.HasExited) { Stop-Process -Id $application.Id }

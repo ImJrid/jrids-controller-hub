@@ -5,10 +5,17 @@ namespace JridsControllerHub;
 internal sealed partial class HubForm
 {
     private bool _boardScanBusy;
+    private string? _nextBoardScan;
 
     private async Task ReadControllerBoardsAsync(string requestId)
     {
-        if (_boardScanBusy || _updateLifetime.IsCancellationRequested) return;
+        if (_updateLifetime.IsCancellationRequested) return;
+        if (_boardScanBusy)
+        {
+            // A swap can invalidate a scan in flight. Only its newest replacement matters.
+            _nextBoardScan = requestId;
+            return;
+        }
         _boardScanBusy = true;
         try
         {
@@ -22,7 +29,15 @@ internal sealed partial class HubForm
         {
             Send(new { type = "controller-boards", id = requestId, error = true });
         }
-        finally { _boardScanBusy = false; }
+        finally
+        {
+            _boardScanBusy = false;
+            if (_nextBoardScan is { } next)
+            {
+                _nextBoardScan = null;
+                _ = ReadControllerBoardsAsync(next);
+            }
+        }
 
         void Send(object message)
         {
