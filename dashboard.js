@@ -12,6 +12,9 @@
   const boardPicker = document.getElementById('home-controller-select');
   let linkedChoice = false;
   let pickerSignature = '', rescanTimer = 0;
+  // Wait for actual inventory replies after a device event. A wall-clock
+  // timeout could expire while a USB scan is still pending.
+  let inventoryReady = !window.chrome?.webview, emptyScans = 0;
   const boardTiles = document.querySelectorAll('#view-software [data-board-tool]');
   function requestBoards() {
     const now = performance.now();
@@ -24,6 +27,8 @@
     window.chrome.webview.postMessage({ type: 'controller-boards', id: pendingScan });
   }
   function devicesChanged() {
+    inventoryReady = !window.chrome?.webview;
+    emptyScans = 0;
     // Ignore results collected before the swap. A single USB plug can announce
     // several interfaces, so fold those messages into one fresh read.
     pendingScan = '';
@@ -103,6 +108,8 @@
       typeof d.key === 'string' && /^USB\\VID_[0-9a-f]{4}&PID_[0-9a-f]{4}\\/i.test(d.key) &&
       typeof d.product === 'string' && typeof d.board === 'string');
     boardsReadAt = performance.now();
+    inventoryReady = true;
+    emptyScans = boardDevices.length || scanFailed ? 0 : emptyScans + 1;
     if (!scanFailed && overviewChoice && !boardDevices.some(d => d.key === overviewChoice)) {
       overviewChoice = '';
       if (linkedChoice) setTesterChoice('');
@@ -117,6 +124,9 @@
     overviewChoice = boardPicker.value;
     pairSelection('usb');
   });
+  function boardName(device) {
+    return device?.label || ({suiovoi:'Suiovoi', hyperstrike:'HyperStrike', marius:'Marius'})[device?.board] || '';
+  }
   function refreshController() {
     const pads = availablePads();
     const pad = selectedPad(pads);
@@ -124,22 +134,29 @@
     // Native USB metadata names its own controller. Do not attach a board to an
     // unrelated browser/XInput index, Bluetooth pad or virtual controller.
     const devices = performance.now() - boardsReadAt <= 5000 ? boardDevices : [];
-    const native = verified ? devices.find(d => d.key.toLowerCase() === verified.key.toLowerCase())
+    const candidate = verified ? devices.find(d => d.key.toLowerCase() === verified.key.toLowerCase())
       : devices.find(d => d.key === (overviewChoice || autoChoice)) || devices[0];
+    const ambiguous = !verified && !overviewChoice && candidate && devices.some(d =>
+      d !== candidate && ControllerArt.hardwareId(d.key) === ControllerArt.hardwareId(candidate.key));
+    const native = ambiguous ? null : candidate;
     if (native && !verified && !overviewChoice) autoChoice = native.key;
-    const connected = Boolean(verified || native || pads.length);
-    const name = verified?.label || (native && (native.product || 'USB controller')) || pad?.id;
-    const signature = JSON.stringify(devices.map(d => [d.key, d.product]));
+    const connected = Boolean(verified || native || pads.length || ambiguous);
+    const identifying = !inventoryReady && !verified && !!pad;
+    const name = identifying ? 'Identifying controller…' : ambiguous ? 'Choose a controller' : boardName(native) || verified?.label ||
+      (native && (native.product || 'USB controller')) || pad?.id;
+    const signature = JSON.stringify(devices.map(d => [d.key, d.product, d.label]));
     if (signature !== pickerSignature) {
       pickerSignature = signature;
       boardPicker.replaceChildren(new Option('Auto · follow input', ''),
-        ...devices.map((d, i) => new Option(`${d.product || 'USB controller'} (${i + 1})`, d.key)));
+        ...devices.map((d, i) => new Option(`${boardName(d) || d.product || 'USB controller'} (${i + 1})`, d.key)));
     }
     document.getElementById('home-controller-picker').hidden = Boolean(verified) || devices.length < 2;
     if (boardPicker.value !== overviewChoice) boardPicker.value = overviewChoice;
     const board = native && ['marius', 'suiovoi', 'hyperstrike'].includes(native.board) ? native.board : '';
     const boardTitle = board ? TOOLS[board].title : '';
-    text('home-controller-board', boardTitle ? `Board: ${boardTitle}` : connected ? 'Board: Unknown' : 'Board: —');
+    const displayBoard = boardName(native);
+    text('home-controller-board', displayBoard ? `Board: ${displayBoard}` : ambiguous ? 'Board: Choose below' :
+      connected && !identifying ? 'Board: Unknown' : 'Board: —');
     document.getElementById('home-controller-board').title = boardTitle
       ? 'Identified from the connected USB controller’s reported product name and USB IDs. Other firmware modes may report different details.'
       : scanFailed ? 'Board details could not be read. The Hub retries automatically.'
@@ -162,27 +179,25 @@
     }
     // Use the same controller as the name above. Never borrow a recognisable
     // family from another pad when the selected USB controller is unknown.
-    const family = ControllerArt.classify(verified ? verified.key : native ? native.key : pad?.id);
-    const art = ControllerArt.artwork[family];
-    const illustration = document.getElementById('home-controller-image');
-    if (illustration.getAttribute('src') !== art.src) illustration.src = art.src;
-    illustration.dataset.family = family;
-    text('home-controller-style', connected ? art.label : 'READY WHEN YOU ARE');
-    document.getElementById('home-controller-style').title = !connected ? '' : family === 'generic'
-      ? 'The controller does not report a recognised shell type. A generic illustration is shown.'
-      : 'Illustration follows the reported controller type. Custom shells and emulated controllers may look different.';
+    const family = connected ? ControllerArt.automatic(native, verified ? verified.key.split('\\')[1] : pad?.id) : 'ps4';
+    // A browser Xbox wrapper may arrive before a USB board appears. A real
+    // wireless Xbox pad remains available once two USB reads confirm no board.
+    const xboxPending = !native && !verified && family === 'xbox' && emptyScans < 2 && window.chrome?.webview;
+    if (!inventoryReady || xboxPending || ambiguous) ShellColor.suspend();
+    else ShellColor.select(native, family, connected, displayBoard || name || '');
     document.getElementById('hub-connection').dataset.state = connected ? 'connected' : 'waiting';
     const connection = verified ? 'USB controller verified' : native
       ? devices.length > 1 ? `${devices.length} USB controllers connected` : 'USB connected' : pads.length > 1
       ? `${pads.length} controllers connected` : connected ? 'Controller connected' : 'No controller detected';
-    const identity = boardTitle || name?.split(' (')[0];
+    const identity = displayBoard || name?.split(' (')[0];
     const testing = document.getElementById('view-jrids').classList.contains('active') && pad;
     // A tester slot can be wireless or virtual even while USB boards are connected.
     const status = testing ? `${pad.id.split(' (')[0]} · Input ${pad.index + 1}`
       : identity ? `${identity} · ${connection}` : connection;
     text('hub-connection-text', status);
     text('home-controller-name', name || "Let's get connected.");
-    text('home-controller-detail', native && devices.length > 1 && !verified
+    text('home-controller-detail', ambiguous ? 'These controllers report the same model. Select one below or connect only the one you want to customize.'
+      : native && devices.length > 1 && !verified
       ? overviewChoice ? 'Board selection locked. Choose Auto to follow input again.'
         : 'Press a button to switch boards. If they look identical to Windows, choose one below.' : connected
       ? 'Your controller is available. Choose a tool below to check your setup.'
@@ -197,12 +212,14 @@
   new MutationObserver(copyUpdate).observe(updateStatus, { childList: true, characterData: true, subtree: true });
   copyUpdate();
   text('home-version', APP_VERSION);
+  const shellPreview = window.jridsBuild?.design && APP_VERSION.includes('-shell.');
   document.querySelectorAll('[data-design-preview]').forEach(node => {
     node.hidden = !window.jridsBuild?.design && !window.jridsBuild?.boards;
     if (window.jridsBuild?.boards) node.textContent = 'Board preview';
+    if (shellPreview) node.textContent = 'Shell preview';
   });
   if (window.jridsBuild?.design || window.jridsBuild?.boards) {
-    const edition = window.jridsBuild.boards ? 'Board preview' : 'Design preview';
+    const edition = shellPreview ? 'Shell preview' : window.jridsBuild.boards ? 'Board preview' : 'Design preview';
     document.querySelector('.update-hint').textContent = `${edition} with its own settings. This build does not install production updates. Keep your normal Hub for everyday use. Remove this preview in Windows Settings → Apps.`;
     // The existing welcome/licensing notice remains available on the first launch.
   }

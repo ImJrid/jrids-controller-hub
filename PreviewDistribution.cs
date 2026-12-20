@@ -10,7 +10,9 @@ namespace JridsControllerHub;
 // Private installer trial. Production never uses this local test feed.
 internal static class PreviewDistribution
 {
-#if BOARD_PREVIEW
+#if SHELL_PREVIEW
+    internal const string Title = "Jrids Controller Hub Shell Preview";
+#elif BOARD_PREVIEW
     internal const string Title = "Jrids Controller Hub Board Preview";
 #elif DESIGN_PREVIEW
     internal const string Title = "Jrids Controller Hub Preview";
@@ -28,7 +30,9 @@ internal static class PreviewDistribution
     {
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
-#if BOARD_PREVIEW
+#if SHELL_PREVIEW
+        if (args.Length == 1 && args[0] is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-suiovoi") SmokeMode = args[0];
+#elif BOARD_PREVIEW
         if (args.Length == 1 && args[0] is "--test-board-smoke" or "--test-suiovoi") SmokeMode = args[0];
 #endif
 #if BOARD_PREVIEW || DESIGN_PREVIEW
@@ -121,7 +125,110 @@ internal sealed partial class HubForm
                 throw new InvalidOperationException("Cluck Hub did not load its controller list in the preview.");
             }
 #endif
-#if BOARD_PREVIEW
+#if SHELL_PREVIEW
+            if (PreviewDistribution.SmokeMode is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap")
+            {
+                // Only the dedicated smoke directory is used here. No USB writes.
+                var web = _webView.CoreWebView2;
+                async Task WaitFor(string expression, string description, int attempts = 80)
+                {
+                    for (var attempt = 0; attempt < attempts; attempt++)
+                    {
+                        await Task.Delay(125);
+                        if (await web.ExecuteScriptAsync(expression) == "true") return;
+                    }
+                    throw new InvalidOperationException("Timed out waiting for " + description);
+                }
+                await web.ExecuteScriptAsync("document.getElementById('welcome-start').click()");
+                await WaitFor("""
+                    !!document.getElementById('home-board-setup').dataset.configTitle &&
+                    !document.querySelector('.hero-controller').hasAttribute('data-loading')
+                    """, "a connected board");
+                var board = await web.ExecuteScriptAsync("document.getElementById('home-board-setup').dataset.configTitle");
+                var boardName = await web.ExecuteScriptAsync("document.getElementById('home-controller-name').textContent");
+                await web.ExecuteScriptAsync("document.getElementById('shell-edit').click()");
+                await WaitFor("""
+                    document.getElementById('shell-dialog').open &&
+                    /^(Saved|Changes save|The board does not report)/.test(document.getElementById('shell-status').textContent)
+                    """, "native shell storage");
+                var save = PreviewDistribution.SmokeMode == "--test-shell-save";
+                // Both physical test fixtures use PS4 shells. This is test data
+                // only. A production model cannot be determined from the brand.
+                var testAuto = JsonSerializer.Deserialize<string>(boardName) is "Suiovoi" or "HyperStrike";
+                var family = testAuto ? "ps4" : "ps5";
+                var layout = testAuto ? "auto" : "ps5";
+                if (save)
+                    await web.ExecuteScriptAsync($$"""
+                        document.getElementById('shell-reset').click();
+                        document.querySelector('[data-shell-layout="{{family}}"]').click();
+                        document.querySelector('[data-shell-layout="{{layout}}"]').click();
+                        document.querySelector('[data-shell-color="#FFB4CE"]').click();
+                        document.querySelector('[data-shell-style="translucent"]').click();
+                        document.querySelector('[data-stick-color="#386BFF"]').click();
+                        document.getElementById('shell-transparency').value = 72;
+                        document.getElementById('shell-transparency').dispatchEvent(new Event('input'));
+                        document.getElementById('shell-transparency').dispatchEvent(new Event('change'));
+                        """);
+                await WaitFor($$"""
+                    document.getElementById('shell-status').textContent.startsWith('Saved') &&
+                    document.getElementById('shell-hex').value === '#FFB4CE' &&
+                    document.querySelector('[data-shell-style="translucent"]').getAttribute('aria-pressed') === 'true' &&
+                    document.getElementById('stick-hex').value === '#386BFF' &&
+                    document.getElementById('shell-transparency').value === '72' &&
+                    document.getElementById('home-controller-image').dataset.family === '{{family}}' &&
+                    document.querySelector('[data-shell-layout="{{layout}}"]').getAttribute('aria-pressed') === 'true' &&
+                    !document.getElementById('shell-tint').hidden
+                    """, save ? "saving the shell" : "restoring the shell");
+                if (PreviewDistribution.SmokeMode == "--test-shell-swap")
+                {
+                    // Start after --test-shell-save on the PS4 HyperStrike and
+                    // --test-shell-verify on the PS4 Suiovoi. Keep one WebView alive.
+                    if (JsonSerializer.Deserialize<string>(boardName) != "HyperStrike")
+                        throw new InvalidOperationException("Expected the HyperStrike test controller first.");
+                    await web.ExecuteScriptAsync("document.getElementById('shell-done').click()");
+                    PreviewDistribution.WriteSmokeResult(new { ready = true, first = "HyperStrike", family, layout });
+                    await WaitFor("""
+                        document.getElementById('home-controller-name').textContent === 'Suiovoi' &&
+                        !document.querySelector('.hero-controller').hasAttribute('data-loading') &&
+                        document.getElementById('home-controller-image').dataset.family === 'ps4' &&
+                        !document.getElementById('home-controller-image').hidden &&
+                        document.getElementById('shell-tint').hidden && document.getElementById('shell-assign').hidden
+                        """, "the Suiovoi fixture with its own PS4 appearance", 960);
+                    await web.ExecuteScriptAsync("document.getElementById('shell-edit').click()");
+                    await WaitFor("""
+                        document.querySelector('[data-shell-layout="auto"]').getAttribute('aria-pressed') === 'true' &&
+                        document.getElementById('shell-hex').value === '' &&
+                        document.getElementById('stick-hex').value === '#000000'
+                        """, "Suiovoi Auto settings");
+                    PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                        first = "HyperStrike", second = "Suiovoi", family, layout });
+                    Close();
+                    return;
+                }
+                if (!save)
+                {
+                    await web.ExecuteScriptAsync("document.getElementById('shell-reset').click()");
+                    await WaitFor("""
+                        /^(Changes save|The board does not report)/.test(document.getElementById('shell-status').textContent) &&
+                        document.querySelector('[data-shell-style="solid"]').getAttribute('aria-pressed') === 'true' &&
+                        document.getElementById('stick-hex').value === '#000000' &&
+                        document.querySelector('[data-shell-layout="auto"]').getAttribute('aria-pressed') === 'true' &&
+
+                        document.getElementById('shell-transparency').value === '60' &&
+                        document.getElementById('shell-tint').hidden &&
+                        (!document.getElementById('home-controller-image').hidden || !document.getElementById('shell-assign').hidden)
+                        """, "original artwork after reset");
+                }
+                if (boardName != await web.ExecuteScriptAsync("document.getElementById('home-controller-name').textContent"))
+                    throw new InvalidOperationException("Layout changed board name.");
+                PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                    board = JsonSerializer.Deserialize<string>(board), name = JsonSerializer.Deserialize<string>(boardName),
+                    family, layout, saved = save, restoredAndReset = !save });
+                Close();
+                return;
+            }
+#endif
+#if BOARD_PREVIEW || SHELL_PREVIEW
             if (PreviewDistribution.SmokeMode == "--test-suiovoi")
             {
                 await _webView.CoreWebView2.ExecuteScriptAsync("""
@@ -154,6 +261,8 @@ internal sealed partial class HubForm
                 Close();
                 return;
             }
+#endif
+#if BOARD_PREVIEW
             if (PreviewDistribution.SmokeMode == "--test-board-smoke")
             {
                 // Real Windows device -> native message -> packaged dashboard.

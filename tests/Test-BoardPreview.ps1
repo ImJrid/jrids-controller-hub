@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory, ParameterSetName='Board')][ValidateSet('Marius', 'Suiovoi', 'Hyperstrike')][string]$ExpectedBoard,
     [Parameter(Mandatory, ParameterSetName='Cluck')][switch]$CluckHub,
     [Parameter(Mandatory, ParameterSetName='Drivers')][switch]$SuiovoiDrivers,
+    [Parameter(ParameterSetName='Drivers')][switch]$ShellPreview,
     [Parameter(ParameterSetName='Cluck')][switch]$DesignPreview
 )
 $ErrorActionPreference = 'Stop'
@@ -23,6 +24,14 @@ if ($DesignPreview) {
     $title = 'Jrids Controller Hub Preview'
     $setupName = 'JridsControllerHubDesignPreviewSetup.exe'
     $version = '1.0.26-design.2'
+}
+if ($ShellPreview) {
+    $profile = Join-Path $env:LOCALAPPDATA 'JridsControllerHubShellSmoke'
+    $packageId = 'ImJrid.ControllerHub.ShellPreview'
+    $channel = 'win-shell'
+    $title = 'Jrids Controller Hub Shell Preview'
+    $setupName = 'JridsControllerHubShellPreviewSetup.exe'
+    $version = '1.0.29-shell.2'
 }
 $resultPath = Join-Path $profile 'smoke-result.json'
 $testKey = Join-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' $packageId
@@ -55,6 +64,28 @@ try {
     $arguments = '--silent --installto "{0}" --log "{1}"' -f $install, (Join-Path $build 'smoke-setup.log')
     $process = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000) -or $process.ExitCode) { throw 'Preview installer failed or timed out.' }
+    if ($ShellPreview) {
+        $portable = Join-Path $build 'portable-check'
+        if (!(Test-Path -LiteralPath $portable)) {
+            [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $build "assets/$packageId-$channel-Portable.zip"), $portable)
+        }
+        foreach ($step in @('save', 'verify')) {
+            $directory = if ($step -eq 'save') { $portable } else { $install }
+            $startedAt = [DateTime]::UtcNow
+            $application = Start-Process -FilePath (Join-Path $directory 'current/Jrids Controller Hub.exe') -ArgumentList "--test-shell-$step" -WindowStyle Hidden -PassThru
+            if (!$application.WaitForExit(45000)) { throw "Shell $step timed out." }
+            if ((Get-Item -LiteralPath $resultPath).LastWriteTimeUtc -lt $startedAt) { throw 'No fresh shell test result.' }
+            $result = Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
+            Copy-Item -LiteralPath $resultPath -Destination (Join-Path $build "shell-$step.json")
+            if ($step -eq 'save') { $shellBoard = $result.board }
+            if (!$result.ok -or $result.version -ne $version -or $result.board -notin @('Hyperstrike','Suiovoi','Marius') -or
+                $result.board -ne $shellBoard -or
+                ($step -eq 'save' -and !$result.saved) -or ($step -eq 'verify' -and !$result.restoredAndReset)) {
+                throw "Shell $step failed: $($result | ConvertTo-Json -Depth 5 -Compress)"
+            }
+            Write-Output "PASS: physical $($result.board) shell $step with $version."
+        }
+    }
     $mode = if ($CluckHub) { '--test-cluck-hub' } elseif ($SuiovoiDrivers) { '--test-suiovoi' } else { '--test-board-smoke' }
     $startedAt = [DateTime]::UtcNow
     $application = Start-Process -FilePath (Join-Path $install 'current/Jrids Controller Hub.exe') -ArgumentList $mode -WindowStyle Hidden -PassThru

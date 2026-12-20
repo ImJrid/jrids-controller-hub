@@ -11,7 +11,7 @@ const buildInfo = production
   : { version: '1.0.29-board.1', boards: true, test: true, title: 'Jrids Controller Hub Board Preview' };
 const observations = require('./board-observations.json');
 const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.productId}\\TEST`,
-  product: o.usbProduct, board: o.board }));
+  product: o.usbProduct, board: o.board, ...(o.board === 'marius' ? {model:'MH5', label:'Marius MH5'} : {}) }));
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   try {
@@ -49,9 +49,11 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     for (const d of devices) {
       await reply([d]);
       const label = { suiovoi: 'Suiovoi', hyperstrike: 'Hyperstrike', marius: 'Marius' }[d.board];
-      assert.equal(await boardText(), `Board: ${label}`);
-      assert.equal(await page.locator('#home-controller-name').textContent(), d.product);
-      assert.equal(await page.locator('#home-controller-image').getAttribute('data-family'), 'generic');
+      const shown = d.label || (d.board === 'hyperstrike' ? 'HyperStrike' : label);
+      assert.equal(await boardText(), `Board: ${shown}`);
+      assert.equal(await page.locator('#home-controller-name').textContent(), shown);
+      await page.waitForFunction(family => document.getElementById('home-controller-image').dataset.family === family,
+        d.board === 'marius' ? 'ps5' : '');
       assert.match(await page.locator('#home-controller-transport').textContent(), /^Connection: USB/);
       assert.equal(await page.locator('#home-board-setup').getAttribute('data-config-title'), label);
     }
@@ -63,7 +65,7 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     await page.evaluate(() => showView('home'));
     // Stable multi-controller choice, explicit switch and reordered enumeration.
     await reply([devices[0], devices[2]]);
-    assert.equal(await boardText(), 'Board: Marius');
+    assert.equal(await boardText(), 'Board: Marius MH5');
     assert.equal(await page.locator('#home-controller-picker').isVisible(), true);
     assert.equal(await page.inputValue('#home-controller-select'), '');
     const setInput = async (index, axis, button = false) => page.evaluate(({index, axis, button}) => {
@@ -77,7 +79,7 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
       renderTester();
     });
     await setInput(1, .12);
-    assert.equal(await boardText(), 'Board: Marius', 'Small stick drift cannot change boards');
+    assert.equal(await boardText(), 'Board: Marius MH5', 'Small stick drift cannot change boards');
     await setInput(1, -.8);
     assert.equal(await boardText(), 'Board: Suiovoi');
     assert.equal(await page.locator('#ht-index').textContent(), '1');
@@ -87,11 +89,11 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     await page.locator('#view-suiovoi [data-view="software"]').click();
     assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'suiovoi');
     await setInput(0, 0, true);
-    assert.equal(await boardText(), 'Board: Marius');
+    assert.equal(await boardText(), 'Board: Marius MH5');
     assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'marius');
     assert.equal(await page.locator('#home-board-setup').getAttribute('data-view'), null);
     await setInput(1, -.78);
-    assert.equal(await boardText(), 'Board: Marius', 'A held stick must not switch back');
+    assert.equal(await boardText(), 'Board: Marius MH5', 'A held stick must not switch back');
     await page.locator('.nav-btn[data-view="home"]').click();
     await page.selectOption('#home-controller-select', devices[0].key);
     assert.equal(await boardText(), 'Board: Suiovoi');
@@ -110,7 +112,7 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     assert.equal(await page.inputValue('#tester-select'), '');
     await page.evaluate(() => showView('jrids'));
     await page.selectOption('#tester-select', { index: 1 });
-    assert.equal(await boardText(), 'Board: Marius', 'A tester lock selects a uniquely matching board');
+    assert.equal(await boardText(), 'Board: Marius MH5', 'A tester lock selects a uniquely matching board');
     await page.selectOption('#tester-select', '');
     assert.equal(await page.inputValue('#home-controller-select'), '');
     await page.evaluate(() => showView('home'));
@@ -143,7 +145,7 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     assert.equal(await page.locator('.tile.detected').count(), 0);
     await reply([devices[1]]);
     assert.equal(await page.locator('.tile.detected').getAttribute('data-board-tool'), 'hyperstrike');
-    assert.match(await page.locator('#hub-connection-text').textContent(), /Hyperstrike/);
+    assert.match(await page.locator('#hub-connection-text').textContent(), /HyperStrike/);
     assert.ok(await page.locator('#view-software').isVisible(), 'Swapping cannot launch or change pages');
     await page.screenshot({ path: path.join(shots, 'software-auto.png') });
     await page.evaluate(() => {
@@ -181,7 +183,8 @@ const devices = observations.map(o => ({ key: `USB\\VID_${o.vendorId}&PID_${o.pr
     });
     assert.equal(await boardText(), 'Board: Unknown');
     assert.equal(await page.locator('#home-controller-name').textContent(), 'Other verified USB pad');
-    assert.equal(await page.locator('#home-controller-image').getAttribute('data-family'), 'ps4');
+    await reply([devices[0]]);
+    await page.waitForFunction(() => document.getElementById('home-controller-image').dataset.family === 'ps4');
     await page.evaluate(() => { livePollRun = null; window.testPads = []; });
     await reply([]);
     assert.equal(await boardText(), 'Board: —');

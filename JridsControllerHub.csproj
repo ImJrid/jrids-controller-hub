@@ -10,7 +10,7 @@
     <RootNamespace>JridsControllerHub</RootNamespace>
     <Product>Jrids Controller Hub</Product>
     <AssemblyTitle>Jrids Controller Hub</AssemblyTitle>
-    <Version>1.0.28</Version>
+    <Version>1.0.29</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -39,6 +39,10 @@
   <PropertyGroup Condition="'$(BoardPreview)' == 'true'">
     <DefineConstants>$(DefineConstants);BOARD_PREVIEW;VELOPACK_TEST</DefineConstants>
     <Product>Jrids Controller Hub Board Preview</Product>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ShellPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);SHELL_PREVIEW;DESIGN_PREVIEW;VELOPACK_TEST</DefineConstants>
+    <Product>Jrids Controller Hub Shell Preview</Product>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
@@ -83,6 +87,10 @@
     <Content Include="controller-art.js">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\controller-art.js</TargetPath>
+    </Content>
+    <Content Include="shell-effects.js;shell-paint.js;shell-color.js">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\%(Filename)%(Extension)</TargetPath>
     </Content>
     <Content Include="assets\overview-ps5.png;assets\overview-ps4.png;assets\overview-xbox.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

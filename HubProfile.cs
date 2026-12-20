@@ -4,7 +4,9 @@ internal static class HubProfile
 {
     internal static string Root => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-#if BOARD_PREVIEW
+#if SHELL_PREVIEW
+        PreviewDistribution.IsSmokeTest ? "JridsControllerHubShellSmoke" : "JridsControllerHubShellPreview"
+#elif BOARD_PREVIEW
         PreviewDistribution.SmokeMode == "--test-cluck-hub" ? "JridsControllerHubCluckSmoke" :
         PreviewDistribution.SmokeMode == "--test-suiovoi" ? "JridsControllerHubSuiSmoke" :
         PreviewDistribution.IsSmokeTest ? "JridsControllerHubBoardPreviewSmoke" : "JridsControllerHubBoardPreview"

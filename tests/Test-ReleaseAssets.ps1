@@ -20,6 +20,7 @@ foreach ($asset in $feed.Assets) {
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/Velopack.dll' })) { throw 'Updater library missing.' }
         if (!($zip.Entries | Where-Object { $_.FullName -like '*/wwwroot/app.js' })) { throw 'Hub UI missing.' }
         foreach ($relative in @('index.html', 'styles.css', 'app.js', 'dashboard.js', 'controller-art.js',
+            'shell-paint.js', 'shell-effects.js', 'shell-color.js',
             'assets/overview-controller.png', 'assets/overview-ps5.png', 'assets/overview-ps4.png', 'assets/overview-xbox.png',
             'assets/cluck-hub.svg', 'assets/sellers/battlebeaver.png')) {
             $entry = $zip.GetEntry('lib/app/wwwroot/' + $relative)

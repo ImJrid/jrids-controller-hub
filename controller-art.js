@@ -27,19 +27,34 @@
     const families = [
       /\b(?:dualsense|dual\s+sense|ps5|playstation\s*5)\b/.test(value) && 'ps5',
       /\b(?:dualshock\s*4|dual\s+shock\s*4|ps4|playstation\s*4)\b/.test(value) && 'ps4',
-      /\b(?:xbox|xinput)\b/.test(value) && 'xbox'
+      /\bxbox\b/.test(value) && !/\bxinput\b/.test(value) && 'xbox'
     ].filter(Boolean);
     // A generic "Wireless Controller" or "standard" mapping says nothing about its shell.
     return families.length === 1 ? families[0] : 'generic';
   }
 
+  // Only confirmed model names decide a custom board's layout. A shared
+  // legacy USB ID, XInput mode or a manufacturer name is insufficient.
+  const models = new Map([
+    ['MH4','ps4'], ['MH5','ps5'], ['MHX','xbox'],
+    ['HS-DS4','ps4'], ['HS2-P4','ps4'], ['Suiovoi DS4','ps4'], ['Suiovoi DS5','ps5']
+  ]);
+  function automatic(device, input) {
+    if (device?.model || device?.board) return models.get(device.model) || '';
+    const id = device ? device.key.split('\\')[1] : input;
+    const product = device ? device.product : input;
+    if (hardwareId(id) === '1a86:1235' || /\b(?:XInput|HyperStrike|Suiovoi|Marius|MH4|MH5|MHX)\b/i.test(product || ''))
+      return '';
+    const hardware = classify(id);
+    const detected = hardware === 'generic' ? classify(product) : hardware;
+    return detected === 'generic' ? '' : detected;
+  }
   const artwork = Object.freeze({
-    generic: Object.freeze({ src: 'assets/overview-controller.png', label: 'CONTROLLER CONNECTED' }),
     ps5: Object.freeze({ src: 'assets/overview-ps5.png', label: 'PS5 STYLE' }),
     ps4: Object.freeze({ src: 'assets/overview-ps4.png', label: 'PS4 STYLE' }),
-    xbox: Object.freeze({ src: 'assets/overview-xbox.png', label: 'XBOX / XINPUT STYLE' })
+    xbox: Object.freeze({ src: 'assets/overview-xbox.png', label: 'XBOX STYLE' })
   });
-  const api = Object.freeze({ classify, artwork, hardwareId });
+  const api = Object.freeze({ classify, automatic, artwork, hardwareId });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.ControllerArt = api;
 })();

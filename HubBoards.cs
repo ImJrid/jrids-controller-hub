@@ -6,6 +6,26 @@ internal sealed partial class HubForm
 {
     private bool _boardScanBusy;
     private string? _nextBoardScan;
+    private readonly ShellColors _shellColors = new(Path.Combine(HubProfile.Root, "ShellColors"));
+    private HashSet<string> _shellIds = [];
+
+    private void HandleShellColor(string id, int request, ShellColors.Finish? value)
+    {
+        // Only the Hub's own Overview can request a color for an enumerated board.
+        try
+        {
+            if (!_shellIds.Contains(id)) throw new ArgumentException("Unknown board.");
+            if (value != null) _shellColors.Save(id, value);
+            var finish = value ?? _shellColors.Read(id);
+            PostWebJson(new { type = "shell-color", id, request, color = finish.Color, layout = finish.Layout,
+                physicalLayout = finish.PhysicalLayout, style = finish.Style,
+                stickColor = finish.StickColor, transparency = finish.Transparency });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            PostWebJson(new { type = "shell-color", id, request, error = true });
+        }
+    }
 
     private async Task ReadControllerBoardsAsync(string requestId)
     {
@@ -20,13 +40,21 @@ internal sealed partial class HubForm
         try
         {
             var devices = await Task.Run(ControllerBoards.Read);
-            Send(new { type = "controller-boards", id = requestId, devices = devices.Select(d => new {
-                key = d.Key, vendorId = d.VendorId, productId = d.ProductId,
-                product = d.Product, board = d.Board, label = d.BoardLabel
-            }) });
+            var inventory = devices.Select(d => {
+                var description = BoardModels.Describe(d);
+                return new {
+                    key = d.Key, vendorId = d.VendorId, productId = d.ProductId,
+                    product = d.Product, board = description.Board, label = description.Name,
+                    model = description.Model, shellId = ShellColors.Identifier(d),
+                    portBound = d.Key.Split('\\').Last().Contains('&')
+                };
+            }).ToArray();
+            _shellIds = inventory.Select(d => d.shellId).Where(id => id.Length > 0).ToHashSet();
+            Send(new { type = "controller-boards", id = requestId, devices = inventory });
         }
         catch
         {
+            _shellIds.Clear();
             Send(new { type = "controller-boards", id = requestId, error = true });
         }
         finally

@@ -80,6 +80,8 @@ jobs:
         run: |
           $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'hub-ui-tests/node_modules'
           $env:HUB_UI_ROOT = (Resolve-Path 'dist-velopack/app/wwwroot').Path
+          node tests/shell-color.test.cjs --production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/design-preview.test.cjs --production
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/board-ui.test.cjs --production

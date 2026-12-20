@@ -1,8 +1,9 @@
 param(
     [string]$OutputRoot = (Join-Path $PSScriptRoot ('../../board-preview-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
     [string]$Vpk = (Join-Path $PSScriptRoot '../../velopack-tools/vpk.exe'),
+    [switch]$ShellPreview,
     [ValidatePattern('^\d+\.\d+\.\d+-[a-z]+\.\d+$')]
-    [string]$Version = '1.0.29-board.1'
+    [string]$Version = $(if ($ShellPreview) { '1.0.29-shell.2' } else { '1.0.29-board.1' })
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -14,15 +15,18 @@ Push-Location $repo
 try {
     $publish = Join-Path $OutputRoot 'app'
     $assets = Join-Path $OutputRoot 'assets'
-    dotnet publish JridsControllerHub.csproj -c Release -p:BoardPreview=true -p:DesignPreview=false -p:VelopackTest=true -p:MigrationTest=false "-p:Version=$Version" -o $publish -v quiet
+    $edition = if ($ShellPreview) { 'Shell' } else { 'Board' }
+    $channel = 'win-' + $edition.ToLowerInvariant()
+    $packId = "ImJrid.ControllerHub.${edition}Preview"
+    dotnet publish JridsControllerHub.csproj -c Release "-p:BoardPreview=$(!$ShellPreview)" "-p:ShellPreview=$([bool]$ShellPreview)" -p:DesignPreview=false -p:VelopackTest=true -p:MigrationTest=false "-p:Version=$Version" -o $publish -v quiet
     if ($LASTEXITCODE) { throw 'Windows publish failed.' }
-    & $Vpk pack --packId ImJrid.ControllerHub.BoardPreview --packVersion $Version --packDir $publish `
-        --packTitle 'Jrids Controller Hub Board Preview' --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `
-        --icon assets/jrids.ico --framework webview2 --channel win-board --runtime win-x64 `
+    & $Vpk pack --packId $packId --packVersion $Version --packDir $publish `
+        --packTitle "Jrids Controller Hub $edition Preview" --packAuthors Jrids --mainExe 'Jrids Controller Hub.exe' `
+        --icon assets/jrids.ico --framework webview2 --channel $channel --runtime win-x64 `
         --outputDir $assets --delta None --yes --skip-updates --legacyConsole
     if ($LASTEXITCODE) { throw 'Board preview packaging failed.' }
-    $setup = Join-Path $OutputRoot 'JridsControllerHubBoardPreviewSetup.exe'
-    Copy-Item -LiteralPath (Join-Path $assets 'ImJrid.ControllerHub.BoardPreview-win-board-Setup.exe') -Destination $setup
+    $setup = Join-Path $OutputRoot "JridsControllerHub${edition}PreviewSetup.exe"
+    Copy-Item -LiteralPath (Join-Path $assets "$packId-$channel-Setup.exe") -Destination $setup
     Get-FileHash -Algorithm SHA256 -LiteralPath $setup
 }
 finally { Pop-Location }

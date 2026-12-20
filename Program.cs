@@ -239,6 +239,18 @@ internal sealed partial class HubForm : Form
             {
                 toolId = idEl.GetString();
             }
+            if (type == "shell-color" && toolId?.Length == 64)
+            {
+                var message = doc.RootElement;
+                HandleShellColor(toolId, message.GetProperty("request").GetInt32(),
+                    message.TryGetProperty("color", out var color)
+                    ? new ShellColors.Finish(message.GetProperty("layout").GetString() ?? "",
+                        color.GetString() ?? "", message.GetProperty("style").GetString() ?? "",
+                        message.GetProperty("transparency").GetInt32(), message.GetProperty("stickColor").GetString() ?? "",
+                        message.TryGetProperty("physicalLayout", out var physical) ? physical.GetString() ?? "" : "")
+                    : null);
+                return;
+            }
             if (doc.RootElement.TryGetProperty("url", out var urlEl))
             {
                 configUrl = urlEl.GetString();

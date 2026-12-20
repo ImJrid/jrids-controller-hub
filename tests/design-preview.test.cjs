@@ -20,7 +20,11 @@ const buildInfo = production
     window.messages = [];
     window.bridgeHandlers = [];
     window.chrome = { webview: {
-      postMessage: message => window.messages.push(message),
+      postMessage: message => {
+        window.messages.push(message);
+        if (message.type === 'controller-boards') queueMicrotask(() =>
+          window.bridgeHandlers.forEach(fn => fn({ data: { ...message, devices: [] } })));
+      },
       addEventListener: (_, fn) => window.bridgeHandlers.push(fn)
     } };
     window.testPads = [];
@@ -52,7 +56,7 @@ const buildInfo = production
     window.testPads = [{ id: '<Marius test controller>', connected: true, index: 0, buttons: [], axes: [] }];
     window.dispatchEvent(new Event('gamepadconnected'));
   });
-  assert.equal(await page.locator('#home-controller-name').textContent(), '<Marius test controller>');
+  await page.waitForFunction(() => document.getElementById('home-controller-name').textContent === '<Marius test controller>');
   assert.match(await page.locator('#home-controller-transport').textContent(), /unverified/);
   const setPads = ids => page.evaluate(ids => {
     window.testPads = ids.map((id, index) => id === null ? null : ({ id, index, connected: true, buttons: [], axes: [] }));
@@ -63,13 +67,13 @@ const buildInfo = production
       const img = document.getElementById('home-controller-image');
       return img.dataset.family === family && img.complete && img.naturalWidth > 0;
     }, family);
-    const asset = family === 'generic' ? 'controller' : family;
+    const asset = family;
     assert.equal(await page.locator('#home-controller-image').getAttribute('src'), `assets/overview-${asset}.png`);
   };
   for (const [family, name] of [
     ['ps5', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'],
     ['ps4', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'],
-    ['xbox', 'Xbox 360 Controller (XInput STANDARD GAMEPAD)']
+    ['xbox', 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b12)']
   ]) {
     await setPads([name]);
     await checkArt(family);
@@ -78,7 +82,7 @@ const buildInfo = production
   }
   // Unknown selected pad must not borrow a second pad's known family.
   await setPads(['Marius (Vendor: 1209 Product: 4b14)', 'DualSense Wireless Controller']);
-  await checkArt('generic');
+  await page.waitForSelector('#shell-assign:visible');
   assert.match(await page.locator('#hub-connection-text').textContent(), /2 controllers connected$/);
   await setPads([null, 'DualShock 4']);
   await checkArt('ps4');
@@ -86,7 +90,7 @@ const buildInfo = production
   await page.evaluate(() => { window.testPads[1].id = 'DualSense'; });
   await checkArt('ps5');
   await page.evaluate(() => { window.testPads[1].connected = false; });
-  await checkArt('generic');
+  await checkArt('ps4');
   assert.equal(await page.locator('#home-controller-style').textContent(), 'READY WHEN YOU ARE');
   await setPads(['DualSense']);
   const checkCluckHub = async view => {
@@ -149,12 +153,12 @@ const buildInfo = production
   assert.equal(await page.locator('#live-poll-empty').isVisible(), false);
   assert.equal(await page.locator('#live-poll-axis text').first().textContent(), '10000');
   // Verified selected USB identity wins even with a different known browser pad.
-  await checkArt('generic');
+  await page.waitForFunction(() => document.querySelector('.hero-controller').hasAttribute('data-unassigned'));
   assert.equal(await page.locator('#home-controller-name').textContent(), 'Simulated USB controller');
   await deliver({ type: 'live-poll-data', id: run, streams: [{ ...pad, key: 'USB\\VID_054C&PID_09CC\\TEST' }], gamepadsDetected: 1 });
   await checkArt('ps4');
   await deliver({ type: 'live-poll-data', id: run, streams: [pad], gamepadsDetected: 1 });
-  await checkArt('generic');
+  await page.waitForFunction(() => document.querySelector('.hero-controller').hasAttribute('data-unassigned'));
   await page.screenshot({ path: path.join(screenshots, 'livepoll-simulated.png') });
   await deliver({ type: 'live-poll-data', id: run, streams: [pad], lostEvents: 7, gamepadsDetected: 1 });
   assert.match(await page.locator('#live-poll-quality').textContent(), /7 ETW events lost/);
@@ -169,7 +173,7 @@ const buildInfo = production
   assert.equal(await page.evaluate(() => window.messages.some(m => m.type === 'live-poll-stop')), true);
   await page.evaluate(() => { window.testPads = []; window.dispatchEvent(new Event('gamepaddisconnected')); });
   assert.equal(await page.locator('#hub-connection-text').textContent(), 'No controller detected');
-  await checkArt('generic');
+  await checkArt('ps4');
   await page.locator('.nav-btn[data-view="sellers"]').click();
   const battleBeaver = page.locator('.seller-card').filter({ has: page.getByRole('heading', { name: 'Battle Beaver', exact: true }) });
   await page.getByRole('button', { name: 'Marius', exact: true }).click();

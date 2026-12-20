@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../ControllerBoards.cs" Link="ControllerBoards.cs" />
+    <Compile Include="../../BoardModels.cs" Link="BoardModels.cs" />
+    <Compile Include="../../ShellColors.cs" Link="ShellColors.cs" />
     <Compile Include="../../ControllerActivity.cs" Link="ControllerActivity.cs" />
     <Compile Include="../../LivePollDevices.cs" Link="LivePollDevices.cs" />
     <Compile Include="../../LivePollMetrics.cs" Link="LivePollMetrics.cs" />
