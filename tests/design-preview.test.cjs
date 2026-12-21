@@ -93,21 +93,22 @@ const buildInfo = production
   await checkArt('ps4');
   assert.equal(await page.locator('#home-controller-style').textContent(), 'READY WHEN YOU ARE');
   await setPads(['DualSense']);
-  const checkCluckHub = async view => {
-    const button = page.locator(`#view-${view} [data-config-title="Cluck Hub"]`);
+  const checkConfigurator = async (view, title, url) => {
+    const button = page.locator(`#view-${view} [data-config-title="${title}"]`);
     const countOpens = () => page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length);
     const before = await countOpens();
     await button.click();
     assert.equal(await countOpens(), before + 1);
     assert.equal(await button.locator('img').evaluate(i => i.complete && i.naturalWidth > 0), true);
     assert.deepEqual(await page.evaluate(() => window.messages.findLast(m => m.type === 'open-config')), {
-      type: 'open-config', title: 'Cluck Hub', url: 'https://gs.evua.cc/#/connect'
+      type: 'open-config', title, url
     });
     assert.equal(await page.locator('.nav-btn.active').getAttribute('data-view'), 'software');
     await deliver({ type: 'config-closed' });
     assert.equal(await page.locator('.view.active').getAttribute('id'), 'view-' + view);
     assert.equal(await page.locator('.nav-btn.active').getAttribute('data-view'), view);
   };
+  const checkCluckHub = view => checkConfigurator(view, 'Cluck Hub', 'https://gs.evua.cc/#/connect');
   await checkCluckHub('home');
   const checkSuiDrivers = async view => {
     const before = await page.evaluate(() => window.messages.filter(m => m.type === 'open-config').length);
@@ -127,7 +128,14 @@ const buildInfo = production
   };
   await checkSuiDrivers('home');
   await page.locator('.nav-btn[data-view="software"]').click();
-  assert.equal(await page.locator('#view-software .tile').count(), 5);
+  assert.equal(await page.locator('#view-software .tile').count(), 6);
+  const proshock = page.locator('#view-software .software-grid .tile[data-config-title="ProShock 8K"]');
+  assert.equal(await page.locator('[data-config-url="https://dash.proshock.pro/"]').count(), 1);
+  assert.equal(await page.locator('#view-home [data-config-title="ProShock 8K"]').count(), 0);
+  assert.equal(await proshock.getAttribute('data-board-tool'), null);
+  assert.equal(await proshock.locator('.tile-copy strong').textContent(), 'ProShock 8K');
+  assert.equal(await proshock.locator('.tile-copy span').textContent(), 'Open the ProShock 8K configurator.');
+  await checkConfigurator('software', 'ProShock 8K', 'https://dash.proshock.pro/');
   await checkCluckHub('software');
   await checkSuiDrivers('software');
   await page.locator('#view-software [data-view="marius"]').click();
@@ -228,6 +236,12 @@ const buildInfo = production
       await page.evaluate(view => showView(view), view);
       await shot(view + '-' + width);
       if (view === 'software') {
+        assert.ok(await proshock.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          return r.bottom <= el.closest('.content').getBoundingClientRect().bottom &&
+            [...el.querySelectorAll('.tile-copy, .go-arrow, img')].every(item =>
+              item.scrollWidth <= item.clientWidth + 1 && item.getBoundingClientRect().right <= r.right);
+        }), 'ProShock name, logo and description must fit the board grid');
         const card = page.locator('#view-software .cluck-hub');
         assert.equal(await card.locator('.supported-models > span').count(), 3);
         assert.ok(await card.evaluate(el => el.getBoundingClientRect().bottom <= el.closest('.content').getBoundingClientRect().bottom),

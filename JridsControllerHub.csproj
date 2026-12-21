@@ -10,7 +10,7 @@
     <RootNamespace>JridsControllerHub</RootNamespace>
     <Product>Jrids Controller Hub</Product>
     <AssemblyTitle>Jrids Controller Hub</AssemblyTitle>
-    <Version>1.0.30</Version>
+    <Version>1.0.31</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -111,6 +111,10 @@
     <Content Include="assets\suiovoi-logo.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>wwwroot\assets\suiovoi-logo.png</TargetPath>
+    </Content>
+    <Content Include="assets\proshock.svg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>wwwroot\assets\proshock.svg</TargetPath>
     </Content>
     <Content Include="assets\cluck-hub.svg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

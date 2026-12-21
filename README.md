@@ -24,7 +24,7 @@ The installer is unsigned, so Windows may show a publisher warning.
 
 ## Screenshots
 
-Captured from Jrids Controller Hub **1.0.30** with simulated controller connections, inputs and USB readings. Select a screenshot to see it full size.
+These screenshots show Jrids Controller Hub **1.0.30** and **1.0.31** with simulated controller connections, inputs and USB readings. Select a screenshot to see it full size.
 
 ### Controller tester
 
@@ -72,9 +72,9 @@ Overview shows the board name and physical shell separately. If the Hub recogniz
 | :---: | :---: |
 | ![Suiovoi on Overview with PS4 artwork and a shortcut to choose a driver](docs/screenshots/v1.0.30/suiovoi-auto.png) | ![HyperStrike on Overview offering PS4, PS5 and Xbox shell choices](docs/screenshots/v1.0.30/hyperstrike-layout.png) |
 
-**Software** highlights the detected board and provides shortcuts to HyperStrike, Firebird, Suiovoi, Marius and Cluck Hub.
+**Software** highlights recognized boards and opens the HyperStrike, Firebird, Suiovoi and Marius setup tools. In **1.0.31**, select **ProShock 8K** under **Board software** to open its configurator inside the Hub. Cluck Hub is available under **Multi-brand software**.
 
-![Software page highlighting Suiovoi and listing supported GameSir, Leadjoy and Razer controllers in Cluck Hub](docs/screenshots/v1.0.30/board-software.png)
+![Software in 1.0.31 showing the ProShock 8K card, Suiovoi marked as detected, and Cluck Hub below the board tools](docs/screenshots/v1.0.31/board-software.png)
 
 | Suiovoi drivers | Marius setup |
 | :---: | :---: |

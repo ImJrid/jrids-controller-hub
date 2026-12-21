@@ -31,6 +31,7 @@ internal static class PreviewDistribution
         SmokeMode = args.Length == 1 && args[0] is "--test-update-smoke" or "--test-update-verify"
             ? args[0] : "";
 #if SHELL_PREVIEW
+        if (args.Length == 1 && args[0] == "--test-proshock") SmokeMode = args[0];
         if (args.Length == 1 && args[0] is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-shell-detect" or "--test-suiovoi") SmokeMode = args[0];
 #elif BOARD_PREVIEW
         if (args.Length == 1 && args[0] is "--test-board-smoke" or "--test-suiovoi") SmokeMode = args[0];
@@ -126,6 +127,37 @@ internal sealed partial class HubForm
             }
 #endif
 #if SHELL_PREVIEW
+            if (PreviewDistribution.SmokeMode == "--test-proshock")
+            {
+                // Exercise the actual embedded site without asking for access to a controller.
+                await _webView.CoreWebView2.ExecuteScriptAsync("""
+                    document.getElementById('welcome-start').click();
+                    document.querySelector('.nav-btn[data-view="software"]').click();
+                    document.querySelector('#view-software [data-config-title="ProShock 8K"]').click();
+                    """);
+                for (int attempt = 0; attempt < 80; attempt++)
+                {
+                    await Task.Delay(250);
+                    if (_embedView.CoreWebView2 is not { } browser ||
+                        _embedView.Source?.Host != "dash.proshock.pro") continue;
+                    var ready = await browser.ExecuteScriptAsync("""
+                        location.origin === 'https://dash.proshock.pro' &&
+                        document.readyState === 'complete' && !!document.querySelector('#app')?.innerText.trim() &&
+                        window.isSecureContext && typeof navigator.hid?.requestDevice === 'function' &&
+                        typeof navigator.hid?.getDevices === 'function'
+                        """);
+                    if (ready != "true") continue;
+                    if (!_embedView.Visible || _configTitle.Text != "PROSHOCK 8K CONFIG" ||
+                        _configAction.Visible || _seidrAction.Visible)
+                        throw new InvalidOperationException("Unexpected ProShock configuration toolbar.");
+                    PreviewDistribution.WriteSmokeResult(new { ok = true, version = PreviewDistribution.Version,
+                        title = _configTitle.Text, url = browser.Source, webHid = true });
+                    CloseConfig();
+                    Close();
+                    return;
+                }
+                throw new InvalidOperationException("ProShock did not load with WebHID available.");
+            }
             if (PreviewDistribution.SmokeMode is "--test-shell-save" or "--test-shell-verify" or "--test-shell-swap" or "--test-shell-detect")
             {
                 // Only the dedicated smoke directory is used here. No USB writes.
