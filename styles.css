@@ -570,12 +570,11 @@ h1 {
   place-items: center;
   width: clamp(66px, 9vh, 82px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--text);
+  color: #fff;
+  text-shadow: 0 1px 3px #000b, 0 0 1px #0008;
   pointer-events: none;
 }
-.avg-error span { position: absolute; bottom: 66%; font-size: 10px; color: var(--muted); }
+.avg-error span { position: absolute; bottom: 66%; font-size: 10px; }
 .avg-error b { font-size: clamp(17px, 2.6vh, 22px); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .circ-help { margin: 10px auto; text-align: center; }
 .ht-axes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; padding-top: 14px; border-top: 1px solid var(--line); }

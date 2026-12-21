@@ -1,5 +1,7 @@
-# Jrids Controller Hub 1.0.31
+# Jrids Controller Hub 1.0.32
 
-**ProShock 8K** is now available under **Software → Board software**. Select the card to open the configurator inside the Hub, then use the device picker to connect your controller over USB.
+In **Controller tester**, the colored segments on both circularity graphs now extend to the center. The average error appears directly over each graph in white with a subtle shadow.
+
+This is a visual change only. Stick input, error calculations and the color scale are unchanged.
 
 Update from Settings or download **JridsControllerHubSetup.exe** for a new installation.

@@ -24,13 +24,13 @@ The installer is unsigned, so Windows may show a publisher warning.
 
 ## Screenshots
 
-These screenshots show Jrids Controller Hub **1.0.30** and **1.0.31** with simulated controller connections, inputs and USB readings. Select a screenshot to see it full size.
+These screenshots show Jrids Controller Hub versions **1.0.30** through **1.0.32** with simulated controller connections, inputs and USB readings. Select a screenshot to see it full size.
 
 ### Controller tester
 
 Press buttons and squeeze the triggers to check their readings. Select **Test circularity** and rotate both sticks to see the average error in the center of each graph.
 
-![Controller tester with an Xbox input diagram, button pressure and centered circularity readings for both sticks](docs/screenshots/v1.0.30/controller-tester.png)
+![Controller tester in 1.0.32 with the average error centered over both fully colored circularity graphs](docs/screenshots/v1.0.32/controller-tester.png)
 
 ### Polling rate
 
